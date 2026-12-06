@@ -10,7 +10,7 @@ move):
 | 2024 test | **11.4%** | **4.5-4.8%** (HAR 4.5, HAR-X 4.8, LightGBM 4.8) |
 | Jan 2025 - 13 Nov 2026 | **29.0%** | **5.0-5.3%** (LightGBM 5.0, HAR 5.1, HAR-X 5.3) |
 
-- Sources: `reports/final/sizing_2024.csv` and `reports/extra/sizing_2025_2026_preliminary.csv`.
+- Sources: `reports/final/sizing_2024.csv` and `reports/extra/sizing_2025_2026.csv`.
 - A fixed lot breaks when volatility changes: in 2025-26 its worst hour would have lost 35% of the balance.
   Forecast sizing stayed near 5% in both periods.
 
@@ -19,12 +19,13 @@ move):
 | | ML vs HAR (the success criterion) | ML vs HAR-X (linear model with the news calendar) |
 |---|---|---|
 | 2024 | LightGBM 0.1454 vs 0.2004, p < 0.0001; LSTM 0.1537, p < 0.0001: **adds value** | LightGBM 0.1454 vs 0.1630, **p < 0.0001** |
-| 2025-26 | LightGBM 0.1810 vs 0.2120, **p = 0.0002** (LSTM: pending) | LightGBM 0.1810 vs 0.1837, **p = 0.18: no significant edge** |
+| 2025-26 | LightGBM 0.1810 vs 0.2120, Holm p = 0.0004; LSTM 0.1836, Holm p = 0.0008: **adds value** | LightGBM 0.1810 vs 0.1837, **p = 0.18**; LSTM 0.1836, **p = 0.49: no significant edge** |
 
 - QLIKE, lower is better.
-- Sources: `reports/final/success_criterion_2024.csv` and `reports/extra/dm_2025_2026_preliminary.csv`.
+- Sources: `reports/final/success_criterion_2024.csv` and `reports/extra/dm_2025_2026.csv`.
 - **ML beat HAR in both tests.** Its edge over HAR-X held in 2024 but not in 2025-26.
-- On the 58 news hours of 2025-26, HAR-X was better (QLIKE 0.395 vs 0.672; exceedance 5.2% vs 13.8%).
+- On the 58 news hours of 2025-26, HAR-X was better than LightGBM (QLIKE 0.395 vs 0.672; exceedance 5.2% vs
+  13.8%). The LSTM was best there (0.374).
 - **So the app now sizes lots with HAR-X and shows LightGBM beside it.** This choice was made after seeing the
   2025-26 results (DECISIONS.md, 2026-12-06), and the slide must say so.
 

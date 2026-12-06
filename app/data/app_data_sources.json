@@ -6,7 +6,7 @@
     "fixed_lot_calibration": 3.1651081702899715
   },
   "2025-26 extra test": {
-    "predictions": "data/processed/ext/predictions/extra_fast.parquet",
+    "predictions": "data/processed/ext/predictions/extra_2025_2026.parquet",
     "rows": 10372,
     "rows_without_both_closes": 0,
     "fixed_lot_calibration": 4.517947477760562

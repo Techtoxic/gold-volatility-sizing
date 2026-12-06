@@ -60,6 +60,6 @@ lead's account. The 2025-26 LSTM stage is still running in the background (it do
 1. **Deploy:** deploying on Streamlit Community Cloud needs the lead's account. The entry point is
    `app/streamlit_app.py`, and `MetaTrader5` is now Windows-only in the requirements. On the cloud, the Live page
    will say "not running", because live mode only runs on the lead's laptop.
-2. **LSTM stage:** when it finishes, rerun `build-app-data` (it switches to the full predictions) and update the
-   2025-26 tables.
+2. **LSTM stage:** finished; `build-app-data` was rerun on the full 2025-26 predictions (the app's numbers did not
+   change) and the 2025-26 tables were updated.
 3. **Screen capture:** record the live app the day before the presentation. The lead does this, or reminds me.

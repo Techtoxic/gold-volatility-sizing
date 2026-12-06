@@ -22,12 +22,13 @@
     },
     {
       "stage": "lstm",
-      "status": "started",
+      "status": "finished",
       "started_utc": "2026-12-06T16:13:53+00:00",
       "git_commit": "d8b0858159cce1752cada252b59e3ebe224f53f0",
       "uncommitted_changes_to_tracked_files": false,
       "final_yaml_sha256": "303de0f6e5b2159e5f79757f8a7928457ce865f7d15c0bed174ca95f5757e773",
-      "months": "2025-01..2026-11"
+      "months": "2025-01..2026-11",
+      "finished_utc": "2026-12-06T17:26:17+00:00"
     }
   ]
 }

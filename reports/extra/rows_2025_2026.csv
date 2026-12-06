@@ -1,0 +1,5 @@
+item,rows
+rows_after_fast_stage,10372
+rows_without_lstm_forecast,0
+rows_scored,10372
+news_hours_scored,58
