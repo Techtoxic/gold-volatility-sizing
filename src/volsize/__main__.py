@@ -29,11 +29,12 @@ BUILT_COMMANDS = {
     "clock-check": "volsize.data.clock",   # extra step, not in the brief's list (brief 4.2; see DECISIONS.md)
     "clean": "volsize.data.clean",
     "bad-print-check": "volsize.data.bad_print_check",   # extra diagnostic requested by the lead
+    "features": "volsize.features.build",
 }
 
 # command name -> phase that builds it (brief section 10)
 LATER_COMMANDS = {
-    "features": 2, "baselines": 3, "tune": 4,
+    "baselines": 3, "tune": 4,
     "final-test": 5, "simulate": 5, "build-app-data": 6, "report": 7,
 }
 

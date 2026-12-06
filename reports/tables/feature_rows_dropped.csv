@@ -1,0 +1,7 @@
+step,rows
+scheduled_hours,36018
+dropped_hour_h_not_valid,1363
+dropped_short_rv_windows,2183
+dropped_missing_feature,321
+dropped_no_target,1401
+rows_kept,30750

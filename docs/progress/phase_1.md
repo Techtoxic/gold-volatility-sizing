@@ -51,3 +51,12 @@ Feb-Jul 2023 share valid 0.896, 0.723, 0.688, 0.711, 0.716, 0.726, with 37-109 i
    bad-print rule within a fixed window around scheduled release times (known in advance, so no look-ahead).
 2. Release times (08:30, 14:00) come from the brief; the archive pages give dates only. The clock check supports
    08:30.
+
+## Final state (after the lead's decisions, 2026-12-06)
+
+- Clock rule B approved and applied. Calendar confirmed by BLS (191 events), 10 hand checks logged.
+- Bad prints: release exemption (-2..+10 min, 120 bars protected under the brief's rule), then a diagnostic
+  (`python -m volsize bad-print-check`) showed every rule tested cuts real moves (clusters at the opens; 1.3-4.1% of
+  RV^2 under 8x). **Lead decision: no bad-print removal in the main pipeline** (departure from brief 5.1). The strict
+  rule with a 5 bp floor is kept for one pre-declared Phase 3 sensitivity check on 2019-2023 baselines.
+- `clean` now keeps 2,079,217 bars (raw minus the 360 duplicates). Coverage shares unchanged.
