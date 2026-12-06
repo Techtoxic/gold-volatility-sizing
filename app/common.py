@@ -63,9 +63,13 @@ CSS = """
 .st-key-card_own {border-top: 3px solid #d4a72c !important;}
 section[data-testid="stSidebar"] {background: #0f1115 !important; border-right: none !important;}
 [data-testid="stSidebarContent"] {height: auto !important; max-height: calc(100vh - 1.5rem); margin: .75rem;
+                                  width: calc(100% - 1.5rem) !important; box-sizing: border-box;
                                   background: #14171d; border: 1px solid rgba(255,255,255,.07);
                                   border-radius: 14px;}
-[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {padding: .4rem 1.25rem 1rem;}
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {padding: .4rem 0 1rem;}
+section[data-testid="stSidebar"] > div:not([data-testid]) {border: none !important; box-shadow: none !important;
+                                                            background: transparent !important;}
+[data-testid="stSidebarResizeHandle"] {background-image: none !important;}
 [data-testid="stSidebar"] .side-title {font-size: .78rem; font-weight: 600; letter-spacing: .04em;
                                        color: rgba(232,230,225,.55); margin: .2rem 0 .4rem;}
 [data-testid="stSidebar"] .side-note {font-size: .8rem; line-height: 1.45; color: rgba(232,230,225,.5);
