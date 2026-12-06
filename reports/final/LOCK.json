@@ -1,0 +1,15 @@
+{
+  "runs": [
+    {
+      "run": 1,
+      "status": "finished",
+      "started_utc": "2026-12-06T13:41:45+00:00",
+      "git_commit": "da52eb63e5ed12aaf2d3ad39fcbbb8cdfeea6c96",
+      "uncommitted_changes_to_tracked_files": false,
+      "final_yaml_sha256": "303de0f6e5b2159e5f79757f8a7928457ce865f7d15c0bed174ca95f5757e773",
+      "months": "2024-01..2024-12",
+      "reason_for_rerun": null,
+      "finished_utc": "2026-12-06T14:22:13+00:00"
+    }
+  ]
+}

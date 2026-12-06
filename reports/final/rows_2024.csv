@@ -1,0 +1,11 @@
+item,rows
+rows_in_eval_months,5569
+rows_without_all_forecasts,0
+rows_scored,5569
+missing_seasonal,0
+missing_har,0
+missing_harx,0
+missing_garch,0
+missing_lgbm,0
+missing_lstm,0
+news_hours_scored,32
