@@ -38,11 +38,14 @@ CSS = """
 .tag-news {border-color: rgba(226,75,74,.55); color: #f4a3a2;}
 .tag-ok {border-color: rgba(29,158,117,.65); color: #5dcaa5;}
 .tag-bad {border-color: rgba(226,75,74,.55); color: #f4a3a2;}
-.tile {border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: .9rem 1rem; background: #171a21;
-       height: 100%;}
+.grid {display: grid; gap: .75rem; margin-bottom: .5rem;}
+.grid.tiles {grid-template-columns: repeat(4, minmax(0, 1fr));}
+.grid.steps {grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem;}
+.tile {border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: .9rem 1rem; background: #171a21;}
 .tile .label {font-size: .86rem; color: rgba(232,230,225,.62);}
 .tile .value {font-size: 1.7rem; font-weight: 700; margin: .15rem 0 .2rem; font-variant-numeric: tabular-nums;}
 .tile .note {font-size: .84rem; line-height: 1.45; color: rgba(232,230,225,.58);}
+.step {display: flex; flex-direction: column;}
 .step .n {display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem;
           border-radius: 50%; border: 1px solid rgba(255,255,255,.16); font-size: .8rem; font-weight: 600;
           margin-bottom: .45rem;}
@@ -58,17 +61,38 @@ CSS = """
 .st-key-card_lgbm {border-top: 3px solid #7f77dd !important;}
 .st-key-card_fixed {border-top: 3px solid #b4b2a9 !important;}
 .st-key-card_own {border-top: 3px solid #d4a72c !important;}
-[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {padding-top: .5rem;}
+section[data-testid="stSidebar"] {background: #0f1115 !important; border-right: none !important;}
+[data-testid="stSidebarContent"] {height: auto !important; max-height: calc(100vh - 1.5rem); margin: .75rem;
+                                  background: #14171d; border: 1px solid rgba(255,255,255,.07);
+                                  border-radius: 14px;}
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {padding: .4rem 1.25rem 1rem;}
 [data-testid="stSidebar"] .side-title {font-size: .78rem; font-weight: 600; letter-spacing: .04em;
                                        color: rgba(232,230,225,.55); margin: .2rem 0 .4rem;}
 [data-testid="stSidebar"] .side-note {font-size: .8rem; line-height: 1.45; color: rgba(232,230,225,.5);
                                       border-top: 1px solid rgba(255,255,255,.08); padding-top: .8rem;
                                       margin-top: .6rem;}
 @media (max-width: 640px) {
-  .block-container {padding: 4rem 1rem 3rem;}
-  .tile, .step {margin-bottom: .6rem;}
-  .tile .value {font-size: 1.5rem;}
-  h3 {font-size: 1.3rem !important;}
+  .block-container {padding: 3.6rem .85rem 2.5rem;}
+  .page-head {margin-bottom: .8rem;}
+  .page-head .sub {font-size: .92rem;}
+  h3 {font-size: 1.15rem !important; padding-top: .6rem !important;}
+  .grid.tiles {grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem;}
+  .grid.steps {grid-template-columns: 1fr; gap: .7rem;}
+  .step {flex-direction: row; gap: .7rem;}
+  .tile {padding: .65rem .75rem;}
+  .tile .value {font-size: 1.3rem;}
+  .tile .note, .tile .label {font-size: .78rem;}
+  [data-testid="stAlert"] p {font-size: .85rem;}
+  [data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li {font-size: .92rem;}
+  [data-testid="stVerticalBlock"] {gap: .6rem;}
+  /* keep side-by-side numbers side by side inside cards and the outcome row */
+  [class*="st-key-card_"] [data-testid="stHorizontalBlock"],
+  .st-key-outcome [data-testid="stHorizontalBlock"] {flex-wrap: nowrap !important; gap: .5rem;}
+  [class*="st-key-card_"] [data-testid="stColumn"],
+  .st-key-outcome [data-testid="stColumn"] {min-width: 0 !important; width: auto !important; flex: 1 1 0 !important;}
+  [class*="st-key-card_"] [data-testid="stMetricValue"] {font-size: 1.2rem;}
+  .st-key-outcome [data-testid="stMetricValue"] {font-size: 1.1rem;}
+  .st-key-outcome [data-testid="stMetricLabel"] p {font-size: .75rem;}
 }
 </style>
 """
@@ -86,15 +110,19 @@ def hero(title, sub, tags=()):
                 f'{chips}</div>', unsafe_allow_html=True)
 
 
-def tile(col, label, value, note):
-    """A headline number with a short label and note."""
-    col.markdown(f'<div class="tile"><div class="label">{escape(label)}</div><div class="value">{escape(value)}'
-                 f'</div><div class="note">{escape(note)}</div></div>', unsafe_allow_html=True)
+def tiles(items):
+    """Headline numbers in one grid (4 across on a laptop, 2 on a phone). items: (label, value, note)."""
+    cells = "".join(f'<div class="tile"><div class="label">{escape(label)}</div><div class="value">'
+                    f'{escape(value)}</div><div class="note">{escape(note)}</div></div>'
+                    for label, value, note in items)
+    st.markdown(f'<div class="grid tiles">{cells}</div>', unsafe_allow_html=True)
 
 
-def step(col, number, title, text):
-    col.markdown(f'<div class="step"><div class="n">{number}</div><div class="t">{escape(title)}</div>'
-                 f'<div class="d">{escape(text)}</div></div>', unsafe_allow_html=True)
+def steps(items):
+    """Numbered steps in one grid (3 across on a laptop, stacked on a phone). items: (title, text)."""
+    cells = "".join(f'<div class="step"><div class="n">{i}</div><div><div class="t">{escape(title)}</div>'
+                    f'<div class="d">{escape(text)}</div></div></div>' for i, (title, text) in enumerate(items, 1))
+    st.markdown(f'<div class="grid steps">{cells}</div>', unsafe_allow_html=True)
 
 
 def disclaimer():

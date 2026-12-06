@@ -72,7 +72,7 @@ for col, (key, name, role, f) in zip(st.columns(len(arms)), arms):
             card.caption(f"On the wrong side: **{loss:.2f}%** of the balance lost.")
 
 realised = row["realised_move_usd"]
-a, b, c = st.columns(3)
+a, b, c = st.container(key="outcome").columns(3)
 a.metric("Price change over the hour", f"{'+' if move >= 0 else '-'}${abs(move):,.2f}",
          help="Close to close, no stop.")
 b.metric("Realised volatility of the hour", f"${realised:,.2f}",

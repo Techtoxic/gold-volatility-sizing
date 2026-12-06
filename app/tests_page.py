@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from common import (ARM_NAMES, COLOURS, MODEL_NAMES, PERIOD_TEXT, decision, disclaimer, hero, load_summary, p_text,
-                    step, tile, trade_settings)
+                    steps, tiles, trade_settings)
 
 s = trade_settings()
 hero("Safer lot sizes for gold, from a volatility forecast",
@@ -32,29 +32,28 @@ def span(values, fmt=".1%"):
 
 
 st.subheader("The results in four numbers")
-c = st.columns(4)
-tile(c[0], "Fixed lot, 2025-26", f"{b['exceedance']['fixed']:.1%}",
-     f"of hours lost more than 1% on the wrong side ({a['exceedance']['fixed']:.1%} in 2024)")
-tile(c[1], "Sized by forecast, 2025-26", span([b["exceedance"][k] for k in forecast_arms]),
-     f"of hours lost more than 1% ({span([a['exceedance'][k] for k in forecast_arms])} in 2024)")
 worst_p = max(t["criterion"][m]["p_holm_vs_har"] for t in summary for m in t["criterion"])
-tile(c[2], "Machine learning vs HAR", "Better",
-     f"in both tests (largest Holm-adjusted {p_text(worst_p)}); its edge over HAR-X held only in 2024")
 small = [b["small_account_skip_share"][k] for k in forecast_arms]
-tile(c[3], f"${b['small_account_usd']:,} account", span(small, ".0%"),
-     "of 2025-26 hours: even 0.01 lot risked more than 1%, so skip")
+tiles([
+    ("Fixed lot, 2025-26", f"{b['exceedance']['fixed']:.1%}",
+     f"of hours lost over 1% on the wrong side ({a['exceedance']['fixed']:.1%} in 2024)"),
+    ("Sized by forecast, 2025-26", span([b["exceedance"][k] for k in forecast_arms]),
+     f"of hours lost over 1% ({span([a['exceedance'][k] for k in forecast_arms])} in 2024)"),
+    ("Machine learning vs HAR", "Better", f"in both tests ({p_text(worst_p)} or less); edge over HAR-X only in 2024"),
+    (f"${b['small_account_usd']:,} account, 2025-26", span(small, ".0%"), "of hours even 0.01 lot risked over 1%: skip"),
+])
 
 st.write("")
 st.subheader("How it works")
 example_move = 10.0
 ex = decision(s, example_move)
-c = st.columns(3)
-step(c[0], 1, "Forecast the move", f"A model forecasts F, the typical dollar move of the next hour. "
-     f"Example: F = ${example_move:,.0f}.")
-step(c[1], 2, "Place the stop", f"Stop = k x F = {s['k']:g} x ${example_move:,.0f} = ${ex['stop_usd']:,.2f} "
-     "from the entry.")
-step(c[2], 3, "Size the lot", f"Lots = {s['risk_pct']:g}% of ${s['balance']:,.0f} / (stop x {s['contract']:g} oz), "
-     f"rounded down: {ex['message'].lower()}.")
+steps([
+    ("Forecast the move", f"A model forecasts F, the typical dollar move of the next hour. "
+                          f"Example: F = ${example_move:,.0f}."),
+    ("Place the stop", f"Stop = k x F = {s['k']:g} x ${example_move:,.0f} = ${ex['stop_usd']:,.2f} from the entry."),
+    ("Size the lot", f"Lots = {s['risk_pct']:g}% of ${s['balance']:,.0f} / (stop x {s['contract']:g} oz), "
+                     f"rounded down: {ex['message'].lower()}."),
+])
 st.caption("The example uses your settings in the sidebar.")
 
 st.write("")
