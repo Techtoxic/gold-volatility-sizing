@@ -1,0 +1,5 @@
+target_hour_kind,rows,mean_rv,median_rv,mean_rv_vs_ordinary
+Ordinary,25041,0.001682,0.001382,1.0
+NFP,53,0.00545,0.005281,3.240139
+CPI,53,0.004699,0.004087,2.793853
+FOMC,34,0.006428,0.006294,3.82122

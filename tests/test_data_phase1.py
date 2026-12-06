@@ -272,3 +272,30 @@ def test_main_pipeline_removes_no_bad_prints():
                         "open": closes, "high": closes, "low": closes, "close": closes})
     clean, removed, counts = clean_bars(raw, cfg, rule=None)
     assert len(clean) == 70 and len(removed) == 0 and counts["bad_prints_removed"] == 0
+
+
+from volsize.data.clean import merge_split_minutes  # noqa: E402
+
+
+def test_split_minute_is_rebuilt_from_its_pieces_in_file_order():
+    """HistData 2026 pattern: 10:00, 10:01, 10:00, 10:01. Each minute: first open, max high, min low, last close."""
+    t = pd.to_datetime(["2026-06-29 10:00", "2026-06-29 10:01", "2026-06-29 10:00", "2026-06-29 10:01",
+                        "2026-06-29 10:02"])
+    bars = pd.DataFrame({"ts_hd": t, "open": [1.0, 5.0, 3.0, 6.0, 7.0], "high": [4.0, 5.0, 3.5, 9.0, 7.0],
+                         "low": [0.5, 5.0, 3.0, 2.0, 7.0], "close": [2.0, 5.0, 3.2, 8.0, 7.0],
+                         "volume": 0, "source_file": "f.zip", "file_row": range(5)})
+    out, n = merge_split_minutes(bars)
+    assert n == 2 and len(out) == 3
+    m0 = out[out["ts_hd"] == t[0]].iloc[0]
+    m1 = out[out["ts_hd"] == t[1]].iloc[0]
+    assert (m0["open"], m0["high"], m0["low"], m0["close"]) == (1.0, 4.0, 0.5, 3.2)
+    assert (m1["open"], m1["high"], m1["low"], m1["close"]) == (5.0, 9.0, 2.0, 8.0)
+    assert list(out["ts_hd"]) == list(t[[0, 1, 4]])
+
+
+def test_split_minute_across_two_files_stops():
+    t = pd.to_datetime(["2026-06-30 23:59", "2026-06-30 23:59"])
+    bars = pd.DataFrame({"ts_hd": t, "open": [1.0, 2.0], "high": [1.0, 2.0], "low": [1.0, 2.0],
+                         "close": [1.0, 2.0], "volume": 0, "source_file": ["a.zip", "b.zip"], "file_row": [0, 1]})
+    with pytest.raises(ValueError):
+        merge_split_minutes(bars)

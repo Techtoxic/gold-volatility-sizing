@@ -73,6 +73,28 @@ def near_releases(ts_utc, release_utc, before_min, after_min):
     return pd.Series(near, index=ts_utc.index)
 
 
+def merge_split_minutes(bars):
+    """Merge a minute that HistData wrote as two pieces (DECISIONS.md, 2026-12-06).
+
+    From 2026-06-28 the monthly files sometimes split a minute: rows run 10:00, 10:01, 10:00, 10:01, and in file
+    order the prices continue smoothly. Each split minute is rebuilt from its pieces in file order, as a bar is
+    normally built from ticks: open of the first piece, highest high, lowest low, close of the last piece.
+    Pieces must come from the same file; anything else still stops the run. Up to 2025 no such minute exists, so
+    those years come out unchanged. `bars` is sorted by file_row with exact duplicates already dropped."""
+    dup = bars["ts_hd"].duplicated(keep=False)
+    if not dup.any():
+        return bars, 0
+    pieces = bars[dup]
+    if (pieces.groupby("ts_hd")["source_file"].nunique() > 1).any():
+        raise ValueError("A duplicate timestamp spans two source files; decide how to handle it first.")
+    merged = pieces.groupby("ts_hd", sort=False).agg(
+        open=("open", "first"), high=("high", "max"), low=("low", "min"), close=("close", "last"),
+        volume=("volume", "sum"), source_file=("source_file", "first"), file_row=("file_row", "first"))
+    merged = merged.reset_index()[bars.columns]
+    out = pd.concat([bars[~dup], merged]).sort_values("file_row")
+    return out, len(merged)
+
+
 def clean_bars(raw, cfg, rule=None, release_utc=None):
     """Apply steps 1-4. Returns (clean bars, removed bad prints, counts dict).
 
@@ -80,12 +102,10 @@ def clean_bars(raw, cfg, rule=None, release_utc=None):
     `release_utc`: scheduled release times (UTC) for the exemption window; None means no exemption."""
     counts = {"raw_rows": len(raw)}
     bars = raw.sort_values("file_row")
-    dup_ts = bars["ts_hd"].duplicated(keep="first")
     exact = bars.duplicated(subset=["ts_hd"] + PRICE_COLUMNS, keep="first")
-    if (dup_ts & ~exact).any():
-        raise ValueError("Some duplicate timestamps have different prices; decide how to handle them first.")
     bars = bars[~exact]
     counts["exact_duplicates_dropped"] = int(exact.sum())
+    bars, counts["split_minutes_merged"] = merge_split_minutes(bars)
 
     bars = bars.assign(ts_utc=to_utc(bars["ts_hd"], cfg["clock_rule"]))
     no_time = bars["ts_utc"].isna()

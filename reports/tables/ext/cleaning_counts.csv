@@ -1,0 +1,7 @@
+step,count
+raw_rows,2744873
+exact_duplicates_dropped,427
+split_minutes_merged,1877
+bad_price_bars_dropped,0
+bad_prints_removed,0
+clean_rows,2742417

@@ -1,0 +1,4 @@
+hour_kind,hours,mean_rv,median_rv,mean_rv_vs_ordinary
+Ordinary,27358,0.001658,0.001363,1.0
+Mon-Thu 18:00 reopen,983,0.001058,0.000774,0.638113
+Sunday 18:00 open,241,0.00234,0.001469,1.411553
