@@ -34,8 +34,8 @@ BUILT_COMMANDS = {
     "tune": "volsize.evaluation.tune",
     "final-test": "volsize.evaluation.final_test",
     "simulate": "volsize.evaluation.simulate",
-    "posthoc": "volsize.evaluation.posthoc",
-    "extra-test": "volsize.evaluation.extra_test",   # pre-declared 2025-26 test (DECISIONS.md, 2026-12-06)   # post-hoc description of the 2024 test (lead request)
+    "posthoc": "volsize.evaluation.posthoc",   # post-hoc description of the 2024 test (lead request)
+    "extra-test": "volsize.evaluation.extra_test",   # pre-declared 2025-26 test (DECISIONS.md, 2026-12-06)
 }
 
 # command name -> phase that builds it (brief section 10)
@@ -130,6 +130,8 @@ def main(argv=None):
         if name == "extra-test":
             p.add_argument("--confirm-single-run", action="store_true")
             p.add_argument("--stage", choices=["fast", "lstm"], default=None)
+            p.add_argument("--preliminary-tables", action="store_true",
+                           help="write DM and sizing tables from the finished fast stage (no model runs)")
         if name in ("final-test", "simulate"):
             p.add_argument("--dry-run", action="store_true", help="run on December 2023 to check the code")
         if name == "tune":
@@ -156,7 +158,7 @@ def main(argv=None):
             return module.run(cfg, args.confirm_single_run, args.rerun_after_failure, args.dry_run,
                               args.perturbation_check)
         if args.command == "extra-test":
-            return module.run(cfg, args.confirm_single_run, args.stage)
+            return module.run(cfg, args.confirm_single_run, args.stage, args.preliminary_tables)
         if args.command == "simulate":
             return module.run(cfg, args.dry_run)
         return module.run(cfg)

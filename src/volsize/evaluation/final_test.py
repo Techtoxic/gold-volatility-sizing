@@ -88,7 +88,8 @@ def models_from_final(hourly, cfg, final):
             LGBM.from_final(final), LSTMModel.from_final(hourly, final)]
 
 
-def dm_table(frame, cfg):
+def dm_table(frame, cfg, ml_models=ML_MODELS):
+    """DM tests: each ML model vs HAR (Holm over `ml_models`), vs HAR-X (Holm), and HAR-X/GARCH/seasonal vs HAR."""
     lags = cfg["evaluation"]["dm_newey_west_lags"]
     rv2 = frame["rv2_target"]
 
@@ -97,20 +98,20 @@ def dm_table(frame, cfg):
         return [{"model": m, "benchmark": bench, "role": role,
                  **diebold_mariano(loss_b, qlike_per_hour(rv2, frame[f"h_{m}"]), lags=lags)} for m in models]
 
-    vs_har = pd.DataFrame(rows(ML_MODELS, "har", "success_criterion"))
+    vs_har = pd.DataFrame(rows(ml_models, "har", "success_criterion"))
     vs_har["p_holm"] = holm(vs_har["p_one_sided"].to_numpy())
-    vs_harx = pd.DataFrame(rows(ML_MODELS, "harx", "secondary_equal_prominence"))
+    vs_harx = pd.DataFrame(rows(ml_models, "harx", "secondary_equal_prominence"))
     vs_harx["p_holm"] = holm(vs_harx["p_one_sided"].to_numpy())
     others = pd.DataFrame(rows(["harx", "garch", "seasonal"], "har", "secondary"))
     return pd.concat([vs_har, vs_harx, others], ignore_index=True)
 
 
-def apply_success_criterion(metrics, dm, alpha):
+def apply_success_criterion(metrics, dm, alpha, ml_models=ML_MODELS):
     """Brief 7.3, word for word: an ML model adds value only if its QLIKE is lower than HAR's AND its
     Holm-adjusted one-sided DM p-value is below 0.05. Judged on all hours."""
     q = metrics[metrics["hours_subset"] == "all"].set_index("model")["qlike"]
     out = []
-    for m in ML_MODELS:
+    for m in ml_models:
         row = dm[(dm["model"] == m) & (dm["benchmark"] == "har")].iloc[0]
         lower = bool(q[m] < q["har"])
         significant = bool(row["p_holm"] < alpha)

@@ -87,7 +87,32 @@ def score_and_write(cfg, final, frame, names, out_dir, tag):
     return metrics
 
 
-def run(cfg, confirm=False, stage=None):
+def preliminary_tables(cfg):
+    """From the finished fast stage only (no model runs): DM tests for LightGBM, the brief 7.3 rule applied
+    descriptively, and the five sizing arms (the app arm is LightGBM, so no LSTM is needed). Labelled
+    `preliminary`; the lstm stage later writes the full tables with Holm over both ML models. With only LightGBM,
+    the Holm adjustment over one test leaves its p-value unchanged."""
+    lock = read_lock()
+    if not any(r["stage"] == "fast" and r["status"] == "finished" for r in lock["runs"]):
+        raise SystemExit("preliminary tables need a finished fast stage.")
+    final = load_final()
+    out_dir = cfg["paths"]["extra"]
+    frame = pd.read_parquet(cfg["paths"]["processed"] / "predictions" / "extra_fast.parquet")
+    _, hourly = load_rows(cfg)
+    metrics = pd.read_csv(out_dir / "results_2025_2026_preliminary.csv")
+    dm = dm_table(frame, cfg, ml_models=["lgbm"])
+    dm.round(6).to_csv(out_dir / "dm_2025_2026_preliminary.csv", index=False)
+    apply_success_criterion(metrics, dm, final["evaluation"]["alpha"], ml_models=["lgbm"]).round(6).to_csv(
+        out_dir / "criterion_style_2025_2026_preliminary.csv", index=False)
+    main, rounding, calibration, counts = simulate(frame, hourly, cfg, final, calib_year=2024)
+    write_sizing(out_dir, "_2025_2026_preliminary", main, rounding, calibration, counts)
+    log.info("preliminary 2025-26 tables written: %s", counts)
+    return 0
+
+
+def run(cfg, confirm=False, stage=None, preliminary=False):
+    if preliminary:
+        return preliminary_tables(cfg)
     if "extra_start" not in cfg["split"]:
         raise SystemExit("extra-test needs the 2019-2026 settings: python -m volsize --config "
                          "configs/config_ext.yaml extra-test ...")

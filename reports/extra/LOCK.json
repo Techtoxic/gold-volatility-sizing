@@ -1,0 +1,24 @@
+{
+  "runs": [
+    {
+      "stage": "fast",
+      "status": "finished",
+      "started_utc": "2026-12-06T16:02:39+00:00",
+      "git_commit": "23c16d059d46630ccba1f127b4b7f872ba6c66c5",
+      "uncommitted_changes_to_tracked_files": false,
+      "final_yaml_sha256": "303de0f6e5b2159e5f79757f8a7928457ce865f7d15c0bed174ca95f5757e773",
+      "months": "2025-01..2026-11",
+      "live_refit": {
+        "model": "lgbm",
+        "settings": "configs/final.yaml (frozen)",
+        "final_yaml_sha256": "303de0f6e5b2159e5f79757f8a7928457ce865f7d15c0bed174ca95f5757e773",
+        "trained_on_targets_before_utc": "2026-12-01T00:00:00+00:00",
+        "training_rows": 41122,
+        "best_iteration": 696,
+        "smearing_factor": 1.2492754568761046,
+        "created_utc": "2026-12-06T16:02:59+00:00"
+      },
+      "finished_utc": "2026-12-06T16:02:59+00:00"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+model,benchmark,role,hours,mean_loss_diff,dm_stat,p_one_sided,p_holm
+lgbm,har,success_criterion,10372,0.030952,3.557526,0.000188,0.000188
+lgbm,harx,secondary_equal_prominence,10372,0.002628,0.899935,0.184088,0.184088
+harx,har,secondary,10372,0.028324,3.344344,0.000414,
+garch,har,secondary,10372,-0.08249,-11.936721,1.0,
+seasonal,har,secondary,10372,-0.254577,-5.029225,1.0,

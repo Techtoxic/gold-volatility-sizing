@@ -1,0 +1,2 @@
+model,qlike,qlike_har,qlike_lower_than_har,p_holm_vs_har,p_holm_below_alpha,adds_value,verdict,qlike_harx,qlike_lower_than_harx,p_one_sided_vs_harx,p_holm_vs_harx
+lgbm,0.18102,0.21197,True,0.000188,True,True,adds value,0.18365,True,0.184088,0.184088
