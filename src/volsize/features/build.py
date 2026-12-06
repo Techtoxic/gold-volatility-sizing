@@ -152,27 +152,34 @@ def build_feature_table(bars, events, cfg):
     return table, features, drops
 
 
-def run(cfg):
-    """CLI `features`: build the hourly and feature tables, run the leakage test, write summaries (2019-2023)."""
+def run(cfg, rule_name=None):
+    """CLI `features [--bad-print-rule NAME]`: build the hourly and feature tables, run the leakage test, write
+    summaries (2019-2023). With a bad-print rule other than the main one (Phase 3 sensitivity check only), it reads
+    minutes_clean_NAME.parquet and writes hourly_NAME / features_NAME, without summaries or figures."""
     from volsize.data.access import select_period
     from volsize.features.leakage import future_perturbation_check
-    from volsize.reporting.figures import plot_rv_by_ny_hour, plot_rv_news_vs_ordinary
+    from volsize.reporting.figures import plot_reopen_rv, plot_rv_by_ny_hour, plot_rv_news_vs_ordinary
 
     paths = cfg["paths"]
-    bars = pd.read_parquet(paths["interim"] / "minutes_clean.parquet")
+    suffix = "" if rule_name in (None, "none", cfg["bad_print_rule"]) else f"_{rule_name}"
+    bars = pd.read_parquet(paths["interim"] / f"minutes_clean{suffix}.parquet")
     events = load_events(cfg)
 
     # Leakage test first, on real development data (2021, first half): nothing is written if it fails.
     sample = bars[(bars["ts_utc"] >= "2021-01-01") & (bars["ts_utc"] < "2021-07-01")]
     check = future_perturbation_check(sample, events, cfg, n_times=20, seed=cfg["seed"])
-    check.to_csv(paths["tables"] / "leakage_future_perturbation.csv", index=False)
+    check.to_csv(paths["tables"] / f"leakage_future_perturbation{suffix}.csv", index=False)
     if not check["passed"].all():
         raise SystemExit("Future-perturbation test FAILED; see reports/tables/leakage_future_perturbation.csv")
     log.info("future-perturbation test passed at %d decision times", len(check))
 
     table, features, drops = build_feature_table(bars, events, cfg)
-    table.to_parquet(paths["processed"] / "hourly.parquet")
-    features.to_parquet(paths["processed"] / "features.parquet")
+    table.to_parquet(paths["processed"] / f"hourly{suffix}.parquet")
+    features.to_parquet(paths["processed"] / f"features{suffix}.parquet")
+    if suffix:
+        pd.Series(drops).rename("rows").to_csv(paths["tables"] / f"feature_rows_dropped{suffix}.csv",
+                                               index_label="step")
+        return 0
     pd.Series(drops).rename("rows").to_csv(paths["tables"] / "feature_rows_dropped.csv", index_label="step")
     per_year = features["target_hour"].dt.year.value_counts().sort_index().rename("rows").rename_axis("year")
     per_year.to_csv(paths["tables"] / "feature_rows_per_year.csv")
@@ -198,4 +205,27 @@ def run(cfg):
     by_kind.round(6).to_csv(paths["tables"] / "rv_news_vs_ordinary_2019_2023.csv")
     plot_rv_by_ny_hour(by_hour, paths["figures"] / "rv_by_ny_hour_2019_2023.png")
     plot_rv_news_vs_ordinary(by_kind, paths["figures"] / "rv_news_vs_ordinary_2019_2023.png")
+
+    reopen = reopen_rv_table(select_period(table, cfg, "development"), events)
+    reopen.round(6).to_csv(paths["tables"] / "reopen_rv_2019_2023.csv")
+    plot_reopen_rv(reopen, paths["figures"] / "reopen_rv_2019_2023.png")
     return 0
+
+
+def reopen_rv_table(hourly, events):
+    """Mean RV of valid hours: Mon-Thu 18:00 NY reopen, Sunday 18:00 NY open, and ordinary hours (every other
+    valid hour without a scheduled release). These hours are never forecast (lead decision); the app quotes the
+    ratio instead."""
+    valid = hourly[hourly["valid"]]
+    ny = valid.index.tz_convert(NEW_YORK)
+    release_hours = set(events["release_utc"].dt.floor("h"))
+    is_release = valid.index.isin(release_hours)
+    sunday_open = (ny.day_of_week == 6) & (ny.hour == 18)
+    reopen = ny.day_of_week.isin([0, 1, 2, 3]) & (ny.hour == 18)
+    kind = np.select([sunday_open, reopen, ~is_release], ["Sunday 18:00 open", "Mon-Thu 18:00 reopen",
+                                                          "Ordinary"], default="Release hour")
+    out = valid.groupby(kind)["rv"].agg(hours="size", mean_rv="mean", median_rv="median")
+    out = out.reindex(["Ordinary", "Mon-Thu 18:00 reopen", "Sunday 18:00 open"])
+    out["mean_rv_vs_ordinary"] = out["mean_rv"] / out.loc["Ordinary", "mean_rv"]
+    out.index.name = "hour_kind"
+    return out

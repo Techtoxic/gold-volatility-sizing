@@ -69,5 +69,5 @@ def test_setup_check_runs(capsys):
 
 
 def test_unbuilt_command_says_so(capsys):
-    assert main(["baselines"]) == 2
+    assert main(["tune"]) == 2
     assert "not built yet" in capsys.readouterr().out

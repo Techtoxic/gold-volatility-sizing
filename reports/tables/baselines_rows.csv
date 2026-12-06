@@ -1,0 +1,8 @@
+item,rows
+rows_in_eval_months,8686
+rows_without_all_forecasts,12
+rows_scored,8674
+missing_seasonal,12
+missing_har,0
+missing_harx,0
+missing_garch,0

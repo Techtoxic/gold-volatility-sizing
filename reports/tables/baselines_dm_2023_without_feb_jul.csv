@@ -1,0 +1,4 @@
+model,benchmark,role,hours,mean_loss_diff,dm_stat,p_one_sided
+seasonal,har,secondary,2728,-0.09685,-3.41058,0.99967
+harx,har,secondary,2728,0.03133,1.83773,0.03311
+garch,har,secondary,2728,-0.05135,-5.32558,1.0

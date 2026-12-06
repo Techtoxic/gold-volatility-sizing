@@ -47,3 +47,20 @@ def plot_rv_news_vs_ordinary(by_kind, path):
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
+
+
+def plot_reopen_rv(table, path):
+    """Mean RV of the Mon-Thu 18:00 NY reopen hour and the Sunday 18:00 NY open vs ordinary hours."""
+    fig, ax = plt.subplots(figsize=(6.5, 3.8))
+    bars = ax.bar(table.index, table["mean_rv"] * 100, color=[BLUE, ORANGE, AQUA], width=0.6, zorder=3)
+    for bar, (_, row) in zip(bars, table.iterrows()):
+        ax.annotate(f"{row['mean_rv_vs_ordinary']:.1f}x\n(n={int(row['hours'])})",
+                    (bar.get_x() + bar.get_width() / 2, bar.get_height()), xytext=(0, 3),
+                    textcoords="offset points", ha="center", va="bottom", fontsize=9, color="#333333")
+    ax.set_ylabel("Mean hourly RV (%)")
+    ax.set_ylim(0, table["mean_rv"].max() * 100 * 1.3)
+    ax.set_title("Reopen hours vs ordinary hours (not forecast), 2019-2023", loc="left", fontsize=12)
+    _tidy(ax)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
