@@ -1,0 +1,8 @@
+model,benchmark,role,hours,mean_loss_diff,dm_stat,p_one_sided,p_holm
+lgbm,har,criterion_style,8674,0.05724,4.26819,1e-05,2e-05
+lstm,har,criterion_style,8674,0.05206,3.82798,7e-05,7e-05
+lgbm,harx,secondary,8674,0.00648,3.01226,0.0013,0.0026
+lstm,harx,secondary,8674,0.0013,0.73751,0.23042,0.23042
+harx,har,secondary,8674,0.05076,3.74883,9e-05,
+garch,har,secondary,8674,-0.05505,-8.07732,1.0,
+seasonal,har,secondary,8674,-0.11405,-5.68219,1.0,

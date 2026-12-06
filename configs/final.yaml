@@ -1,0 +1,45 @@
+# Frozen settings for the Phase 5 final test (brief 7.4). Written by `python -m volsize tune --model compare`.
+# Do not edit after the lead approves them.
+frozen_after_phase: 4
+validation: walk-forward 2022-01..2023-12, expanding window from 2019, monthly refit
+refit_frequency:
+  har: monthly
+  harx: monthly
+  garch: monthly
+  lgbm: monthly
+  lstm: monthly
+lgbm:
+  params:
+    num_leaves: 7
+    learning_rate: 0.05
+    min_data_in_leaf: 50
+    feature_fraction: 0.6
+    bagging_fraction: 0.8
+    lambda_l2: 10.0
+  objective: regression (L2) on y = ln RV_{h+1}
+  categorical:
+  - ny_hour_next
+  early_stopping_share: 0.2
+  early_stopping_rounds: 50
+  max_rounds: 5000
+  validation_qlike_2022_2023: 0.146543
+  config_id: 1
+lstm:
+  hidden_size: 32
+  dropout: 0.2
+  learning_rate: 0.001
+  dense_units: 32
+  sequence_hours: 48
+  batch_size: 256
+  max_epochs: 50
+  patience: 5
+  n_seeds: 3
+  early_stopping_share: 0.2
+  validation_qlike_2022_2023: 0.151726
+app_model: lgbm
+app_model_rule: better ML model by 2022+2023 QLIKE if it beats HAR-X in a one-sided
+  DM test with p < 0.10, else HAR-X (lead decisions; replaces brief 7.3)
+app_model_validation_qlike_2022_2023: 0.146543
+seed: 42
+bad_print_rule: none
+clock_rule: B_london_minus5

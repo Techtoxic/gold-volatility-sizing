@@ -64,3 +64,41 @@ def plot_reopen_rv(table, path):
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
+
+
+def plot_lgbm_importance(importance, path):
+    """Share of total gain per feature for the chosen LightGBM configuration (mean over its monthly models)."""
+    imp = importance.sort_values("gain_share")
+    fig, ax = plt.subplots(figsize=(7, 5.2))
+    ax.barh(imp["feature"], imp["gain_share"] * 100, color=BLUE, height=0.7, zorder=3)
+    ax.set_xlabel("Share of total gain (%)")
+    ax.set_title("LightGBM feature importance (gain), 2022-2023", loc="left", fontsize=12)
+    ax.grid(axis="x", color=GRID, linewidth=0.8, zorder=0)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def plot_lstm_learning_curves(curves, hidden, path, months=4):
+    """Training and early-stopping-holdout loss (MSE on standardised y) by epoch, for a few walk-forward months
+    spread over 2022-2023; one thin line per seed."""
+    all_months = sorted(curves["month_start"].unique())
+    pick = [all_months[i] for i in sorted({round(k * (len(all_months) - 1) / (months - 1)) for k in range(months)})]
+    fig, axes = plt.subplots(1, len(pick), figsize=(3.2 * len(pick), 3.4), sharey=True)
+    for ax, month in zip(axes, pick):
+        sub = curves[curves["month_start"] == month]
+        for k, (_, s) in enumerate(sub.groupby("seed")):
+            ax.plot(s["epoch"], s["train_loss"], color=BLUE, linewidth=1.5, label="training" if k == 0 else None)
+            ax.plot(s["epoch"], s["holdout_loss"], color=ORANGE, linewidth=1.5,
+                    label="holdout (last 20%)" if k == 0 else None)
+        ax.set_title(f"refit {str(month)[:7]}", fontsize=10)
+        ax.set_xlabel("epoch")
+        _tidy(ax)
+    axes[0].set_ylabel("MSE (standardised ln RV)")
+    axes[0].legend(frameon=False, fontsize=8)
+    fig.suptitle(f"LSTM learning curves (hidden size {hidden}, 3 seeds per panel)", x=0.01, ha="left", fontsize=12)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)

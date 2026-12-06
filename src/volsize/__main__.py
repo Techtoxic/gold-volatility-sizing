@@ -31,11 +31,11 @@ BUILT_COMMANDS = {
     "bad-print-check": "volsize.data.bad_print_check",   # extra diagnostic requested by the lead
     "features": "volsize.features.build",
     "baselines": "volsize.evaluation.walkforward",
+    "tune": "volsize.evaluation.tune",
 }
 
 # command name -> phase that builds it (brief section 10)
 LATER_COMMANDS = {
-    "tune": 4,
     "final-test": 5, "simulate": 5, "build-app-data": 6, "report": 7,
 }
 
@@ -115,6 +115,9 @@ def main(argv=None):
             p.add_argument("--min-abs-return", type=float, default=None)
         if name in ("clean", "features", "baselines"):
             p.add_argument("--bad-print-rule", default=None, help="none | brief_8x | strict_sensitivity")
+        if name == "tune":
+            p.add_argument("--model", default="compare", help="lgbm | lstm | compare")
+            p.add_argument("--hidden", type=int, default=None, help="LSTM hidden size (32 or 64)")
     for name, phase in LATER_COMMANDS.items():
         p = sub.add_parser(name, help=f"(built in phase {phase})")
         if name == "final-test":
@@ -132,6 +135,8 @@ def main(argv=None):
             return module.run(cfg, args.spike_multiple, args.reversal_share, args.min_abs_return)
         if args.command in ("clean", "features", "baselines"):
             return module.run(cfg, args.bad_print_rule)
+        if args.command == "tune":
+            return module.run(cfg, args.model, args.hidden)
         return module.run(cfg)
     print(f"'{args.command}' is not built yet (phase {LATER_COMMANDS[args.command]}).")
     return 2
