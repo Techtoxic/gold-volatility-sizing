@@ -1,0 +1,20 @@
+# Data never goes into git (CLAUDE.md rule 5)
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# Secrets
+.env
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# NOTE: reports/final/LOCK.json is deliberately NOT ignored; it must be committed (brief 7.4).

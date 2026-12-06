@@ -1,0 +1,15 @@
+# Direct dependencies. Exact versions are pinned in requirements.lock (pip freeze after install).
+# On Windows the PyPI build of torch is the CPU build, which is what we want.
+pandas
+numpy
+scipy
+statsmodels
+arch
+scikit-learn
+lightgbm
+torch
+pyarrow
+pyyaml
+matplotlib
+streamlit
+pytest

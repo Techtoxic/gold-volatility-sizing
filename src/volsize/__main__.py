@@ -1,0 +1,114 @@
+"""Command-line entry point: `python -m volsize <command>`.
+
+Each command is one step of the pipeline (brief section 3). Commands that belong to later phases are listed so the
+whole pipeline is visible, but they stop with a clear message until their phase is built.
+"""
+
+import argparse
+import importlib.metadata
+import logging
+import os
+import platform
+import sys
+import zipfile
+
+from volsize.config import load_config
+
+log = logging.getLogger("volsize")
+
+LIBRARIES = [
+    "pandas", "numpy", "scipy", "statsmodels", "arch", "scikit-learn", "lightgbm", "torch",
+    "pyarrow", "pyyaml", "matplotlib", "streamlit", "pytest",
+]
+
+# command name -> phase that builds it (brief section 10)
+LATER_COMMANDS = {
+    "load": 1, "clean": 1, "calendar": 1, "features": 2, "baselines": 3, "tune": 4,
+    "final-test": 5, "simulate": 5, "build-app-data": 6, "report": 7,
+}
+
+
+def find_histdata_zips(raw_dir):
+    """Return {year: zip path} for every HistData XAUUSD M1 zip in `raw_dir`.
+
+    The year is read from the CSV name inside the zip (e.g. DAT_ASCII_XAUUSD_M1_2019.csv), so the zip's own file
+    name does not matter. Zips that do not contain one XAUUSD M1 CSV are reported under the key 'unrecognised'.
+    """
+    found = {}
+    unrecognised = []
+    for path in sorted(raw_dir.glob("*.zip")):
+        try:
+            with zipfile.ZipFile(path) as zf:
+                csvs = [n for n in zf.namelist() if n.upper().endswith(".CSV") and "XAUUSD_M1" in n.upper()]
+        except zipfile.BadZipFile:
+            csvs = []
+        if len(csvs) == 1:
+            year_part = csvs[0].rsplit("_", 1)[-1].split(".")[0]  # "2019" or "201901" for monthly files
+            found.setdefault(year_part, []).append(path)
+        else:
+            unrecognised.append(path)
+    if unrecognised:
+        found["unrecognised"] = unrecognised
+    return found
+
+
+def setup_check(cfg):
+    """Print the Python version, every library version and which raw data files exist. Returns 0 if all is well."""
+    ok = True
+    print(f"Python {platform.python_version()} ({sys.executable})")
+    if sys.version_info[:2] != (3, 11):
+        print("  WARNING: the brief asks for Python 3.11")
+
+    print("\nLibraries:")
+    for name in LIBRARIES:
+        try:
+            print(f"  {name:<13} {importlib.metadata.version(name)}")
+        except importlib.metadata.PackageNotFoundError:
+            print(f"  {name:<13} MISSING")
+            ok = False
+
+    paths = cfg["paths"]
+    print(f"\nHistData zips in {paths['raw_histdata']}:")
+    paths["raw_histdata"].mkdir(parents=True, exist_ok=True)
+    zips = find_histdata_zips(paths["raw_histdata"])
+    for year in cfg["years"]:
+        files = zips.get(str(year), [])
+        status = ", ".join(p.name for p in files) if files else "not found"
+        print(f"  {year}: {status}")
+    for key, files in zips.items():
+        if key not in {str(y) for y in cfg["years"]}:
+            print(f"  other ({key}): {', '.join(p.name for p in files)}")
+
+    print(f"\nCalendar files in {paths['raw_calendar']}:")
+    paths["raw_calendar"].mkdir(parents=True, exist_ok=True)
+    cal_files = sorted(p.name for p in paths["raw_calendar"].iterdir() if p.is_file())
+    print("  " + (", ".join(cal_files) if cal_files else "none yet"))
+
+    key_env = cfg["events"]["fred_api_key_env"]
+    print(f"\nFRED API key ({key_env}): {'set' if os.environ.get(key_env) else 'not set'}")
+
+    print("\nsetup-check:", "OK" if ok else "PROBLEMS FOUND (see above)")
+    return 0 if ok else 1
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="python -m volsize", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("setup-check", help="report Python, library versions and raw data files found")
+    for name, phase in LATER_COMMANDS.items():
+        p = sub.add_parser(name, help=f"(built in phase {phase})")
+        if name == "final-test":
+            p.add_argument("--confirm-single-run", action="store_true")
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    cfg = load_config()
+
+    if args.command == "setup-check":
+        return setup_check(cfg)
+    print(f"'{args.command}' is not built yet (phase {LATER_COMMANDS[args.command]}).")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
