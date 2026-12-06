@@ -7,11 +7,13 @@ No model is trained or run here.
 import pandas as pd
 import streamlit as st
 
-from common import (DATA, MODEL_NOTE, NY, both_clocks, disclaimer, events_next_24h, load_events,
+from common import (DATA, MODEL_NOTE, NY, PERIOD_TEXT, both_clocks, disclaimer, events_next_24h, load_events,
                     trade_settings)
 from volsize.sizing import lot_decision
 
-st.title("Next-hour gold volatility and lot size: replay")
+st.title("Replay a past hour")
+st.markdown("Pick any trading hour from the two tests and see the lot size each method would have chosen, and "
+            "what the price then did. The forecasts were made before each hour, by models frozen in advance.")
 disclaimer()
 s = trade_settings()
 
@@ -42,9 +44,11 @@ default = int(on_day["is_news"].to_numpy().argmax()) if on_day["is_news"].any() 
 pick = c3.selectbox("Hour (New York start time)", range(len(on_day)), index=default, format_func=lambda i: labels[i])
 row = on_day.iloc[pick]
 
-st.caption(f"Hour {both_clocks(row['target_hour'])}. The forecast was made at the end of the previous hour, at "
-           f"price ${row['price']:,.2f}.")
-st.markdown(MODEL_NOTE)
+st.info(PERIOD_TEXT[period])
+news = " **Scheduled US release in this hour.**" if row["is_news"] else ""
+st.markdown(f"#### {both_clocks(row['target_hour'])}")
+st.caption(f"Forecast made at the end of the previous hour, at price ${row['price']:,.2f}.{news}")
+st.caption(MODEL_NOTE)
 override = st.number_input("Or type your own forecast move F in dollars (0 = use the models)", min_value=0.0,
                            value=0.0, step=1.0)
 
@@ -59,19 +63,20 @@ move = row["price_next"] - row["price"]
 cols = st.columns(len(arms))
 for col, (name, role, f) in zip(cols, arms):
     dec = lot_decision(s["balance"], risk, f, **args)
-    with col:
-        st.subheader(name)
+    with col, st.container(border=True):
+        st.markdown(f"**{name}**")
         st.caption(role)
         st.metric("Forecast move F", f"${f:,.2f}")
         st.metric("Stop (k x F)", f"${dec['stop_usd']:,.2f}")
         st.metric("Lots", "skip" if dec["skip"] else f"{dec['lots']:.2f}")
         st.metric("Risk taken", "-" if dec["skip"] else f"{dec['risk_pct_after_rounding']:.2f}%")
         (st.error if dec["skip"] else st.success)(dec["message"])
-        st.caption("Lots are rounded down to the lot step; risk taken is after rounding.")
         if not dec["skip"]:
             loss = dec["lots"] * s["contract"] * abs(move) / s["balance"] * 100
-            st.caption(f"What happened: the price moved {'+' if move >= 0 else '-'}${abs(move):,.2f} this hour. On the wrong side this lot would "
-                       f"have lost {loss:.2f}% of the balance (no stop, closed at the end of the hour).")
+            st.caption(f"On the wrong side this lot would have lost **{loss:.2f}%** of the balance.")
+
+st.caption(f"What happened: the price moved {'+' if move >= 0 else '-'}${abs(move):,.2f} over the hour "
+           f"(close to close; no stop). Lots are rounded down to the lot step; \"risk taken\" is after rounding.")
 
 st.subheader("Scheduled US events in the next 24 hours")
 st.write(events_next_24h(events, pd.Timestamp(row["decision_hour"]) + pd.Timedelta(hours=1)))

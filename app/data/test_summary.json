@@ -1,0 +1,118 @@
+[
+  {
+    "label": "2024 test",
+    "first_month": "2024-01",
+    "last_month": "2024-12",
+    "hours": 5569,
+    "news_hours": 32,
+    "qlike": {
+      "seasonal": 0.31926,
+      "har": 0.20041,
+      "harx": 0.16295,
+      "garch": 0.27035,
+      "lgbm": 0.14542,
+      "lstm": 0.15373
+    },
+    "qlike_news": {
+      "seasonal": 5.28845,
+      "har": 6.43125,
+      "harx": 0.41925,
+      "garch": 4.90666,
+      "lgbm": 0.35589,
+      "lstm": 0.44923
+    },
+    "criterion": {
+      "lgbm": {
+        "verdict": "adds value",
+        "p_holm_vs_har": 1e-06,
+        "p_one_sided_vs_harx": 0.0
+      },
+      "lstm": {
+        "verdict": "adds value",
+        "p_holm_vs_har": 1.4e-05,
+        "p_one_sided_vs_harx": 9e-06
+      }
+    },
+    "exceedance": {
+      "fixed": 0.113485,
+      "monthly": 0.058,
+      "har": 0.045071,
+      "harx": 0.047585,
+      "best_ml_lgbm": 0.048303
+    },
+    "exceedance_news": {
+      "fixed": 0.5625,
+      "monthly": 0.4375,
+      "har": 0.375,
+      "harx": 0.1875,
+      "best_ml_lgbm": 0.15625
+    },
+    "small_account_usd": 2000,
+    "small_account_skip_share": {
+      "fixed": 0.0,
+      "monthly": 0.0,
+      "har": 0.012749,
+      "harx": 0.015622,
+      "best_ml_lgbm": 0.01239
+    },
+    "source": "reports/final/*_2024.csv"
+  },
+  {
+    "label": "2025-26 extra test",
+    "first_month": "2025-01",
+    "last_month": "2026-11",
+    "hours": 10372,
+    "news_hours": 58,
+    "qlike": {
+      "seasonal": 0.46655,
+      "har": 0.21197,
+      "harx": 0.18365,
+      "garch": 0.29446,
+      "lgbm": 0.18102,
+      "lstm": 0.18358
+    },
+    "qlike_news": {
+      "seasonal": 5.00228,
+      "har": 5.44163,
+      "harx": 0.3945,
+      "garch": 4.11303,
+      "lgbm": 0.67154,
+      "lstm": 0.37416
+    },
+    "criterion": {
+      "lgbm": {
+        "verdict": "adds value",
+        "p_holm_vs_har": 0.000376,
+        "p_one_sided_vs_harx": 0.184088
+      },
+      "lstm": {
+        "verdict": "adds value",
+        "p_holm_vs_har": 0.000758,
+        "p_one_sided_vs_harx": 0.492096
+      }
+    },
+    "exceedance": {
+      "fixed": 0.290012,
+      "monthly": 0.069514,
+      "har": 0.051388,
+      "harx": 0.053027,
+      "best_ml_lgbm": 0.050231
+    },
+    "exceedance_news": {
+      "fixed": 0.62069,
+      "monthly": 0.448276,
+      "har": 0.344828,
+      "harx": 0.051724,
+      "best_ml_lgbm": 0.137931
+    },
+    "small_account_usd": 2000,
+    "small_account_skip_share": {
+      "fixed": 0.0,
+      "monthly": 0.596703,
+      "har": 0.447069,
+      "harx": 0.434053,
+      "best_ml_lgbm": 0.451504
+    },
+    "source": "reports/extra/*_2025_2026.csv"
+  }
+]

@@ -9,6 +9,8 @@ Writes app/data/ (small, committed, no minute data):
   LightGBM. These are the same numbers the sizing simulation uses (evaluation/simulate.py).
 - events.csv: scheduled NFP, CPI and FOMC releases (project calendar plus upcoming dates for live mode).
 - app_data_sources.json: which prediction files and calibration values were used.
+- test_summary.json: the headline results of both tests, copied from the result files (reports/final and
+  reports/extra), so every number the app's "The tests" page shows comes from a file a script wrote.
 
 2025-26 uses the full extra-test predictions when the lstm stage has finished, otherwise the fast stage's.
 """
@@ -45,6 +47,27 @@ def period_table(frame, hourly, calib_year, label):
     return out.reset_index(drop=True), calibration, dropped
 
 
+def test_summary(folder, tag, label, first, last):
+    """Headline numbers of one test, read from its result files."""
+    q = pd.read_csv(folder / f"results_{tag}.csv")
+    c = pd.read_csv(folder / f"{'success_criterion' if tag == '2024' else 'criterion_style'}_{tag}.csv")
+    sz = pd.read_csv(folder / f"sizing_{tag}.csv")
+    rd = pd.read_csv(folder / f"sizing_rounding_{tag}.csv")
+    small = rd[(rd["balance_usd"] == rd["balance_usd"].min()) & (rd["hours_subset"] == "all")]
+    return {"label": label, "first_month": first, "last_month": last,
+            "hours": int(q.loc[q["hours_subset"] == "all", "hours"].iloc[0]),
+            "news_hours": int(q.loc[q["hours_subset"] == "news", "hours"].iloc[0]),
+            "qlike": {r.model: r.qlike for r in q[q["hours_subset"] == "all"].itertuples()},
+            "qlike_news": {r.model: r.qlike for r in q[q["hours_subset"] == "news"].itertuples()},
+            "criterion": {r.model: {"verdict": r.verdict, "p_holm_vs_har": r.p_holm_vs_har,
+                                    "p_one_sided_vs_harx": r.p_one_sided_vs_harx} for r in c.itertuples()},
+            "exceedance": {r.arm: r.exceedance_rate for r in sz[sz["hours_subset"] == "all"].itertuples()},
+            "exceedance_news": {r.arm: r.exceedance_rate for r in sz[sz["hours_subset"] == "news"].itertuples()},
+            "small_account_usd": int(small["balance_usd"].iloc[0]),
+            "small_account_skip_share": {r.arm: r.skip_share for r in small.itertuples()},
+            "source": f"{folder.parent.name}/{folder.name}/*_{tag}.csv"}
+
+
 def run(cfg):
     processed = cfg["paths"]["processed"]
     pred = processed / "predictions"
@@ -79,6 +102,9 @@ def run(cfg):
                "2025-26 extra test": {"predictions": str(extra_file.relative_to(processed.parents[2])).replace("\\", "/"),
                                       "rows": len(t_extra), "rows_without_both_closes": d_extra,
                                       "fixed_lot_calibration": cal_extra["fixed_rms_usd_2024"]}}
+    summary = [test_summary(cfg["paths"]["final"], "2024", "2024 test", "2024-01", "2024-12"),
+               test_summary(cfg["paths"]["extra"], "2025_2026", "2025-26 extra test", "2025-01", "2026-11")]
+    (out_dir / "test_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (out_dir / "app_data_sources.json").write_text(json.dumps(sources, indent=2) + "\n", encoding="utf-8")
     log.info("app data written: %d hours (%s)", len(table), sources)
     return 0

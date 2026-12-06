@@ -64,3 +64,26 @@ def load_events():
     ev = pd.read_csv(path)
     ev["release_utc"] = pd.to_datetime(ev["release_utc"], utc=True)
     return ev
+
+
+ARM_NAMES = {"fixed": "Fixed lot", "monthly": "Monthly fixed lot", "har": "HAR", "harx": "HAR-X",
+             "best_ml_lgbm": "LightGBM"}
+MODEL_NAMES = {"seasonal": "Seasonal average", "har": "HAR", "harx": "HAR-X", "garch": "GARCH",
+               "lgbm": "LightGBM", "lstm": "LSTM"}
+PERIOD_TEXT = {
+    "2024 test": ("**2024 test (the main test).** The models were built and tuned on 2019-2023 only, their "
+                  "settings were frozen, and 2024 was run once. This test decides whether machine learning "
+                  "adds value."),
+    "2025-26 extra test": ("**2025-26 extra test.** Declared before the 2024 run: the same frozen settings, run "
+                           "once on January 2025 to 13 November 2026 (the latest data available)."),
+}
+
+
+def p_text(p):
+    return "p < 0.0001" if p < 0.0001 else f"p = {p:.4f}" if p < 0.01 else f"p = {p:.2f}"
+
+
+def load_summary():
+    import json
+    path = DATA / "test_summary.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []

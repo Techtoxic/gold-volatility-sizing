@@ -85,7 +85,7 @@ Exceedance rate (primary): the share of hours where a trader on the wrong side w
 
 | Arm | All | Ordinary | News (32 h) | Largest loss if wrong (% of balance) |
 |---|---|---|---|---|
-| Fixed lot (2023 RMS$) | 11.4% | 11.1% | 56.3% | 6.05 |
+| Fixed lot (2023 RMS$) | 11.3% | 11.1% | 56.3% | 6.05 |
 | Monthly fixed lot | 5.8% | 5.6% | 43.8% | 4.72 |
 | HAR | **4.5%** | **4.3%** | 37.5% | 5.38 |
 | HAR-X | 4.8% | 4.7% | 18.8% | 3.80 |

@@ -7,7 +7,7 @@ move):
 
 | | Fixed lot (previous year's average move) | Forecast-based lot (HAR, HAR-X, LightGBM) |
 |---|---|---|
-| 2024 test | **11.4%** | **4.5-4.8%** (HAR 4.5, HAR-X 4.8, LightGBM 4.8) |
+| 2024 test | **11.3%** | **4.5-4.8%** (HAR 4.5, HAR-X 4.8, LightGBM 4.8) |
 | Jan 2025 - 13 Nov 2026 | **29.0%** | **5.0-5.3%** (LightGBM 5.0, HAR 5.1, HAR-X 5.3) |
 
 - Sources: `reports/final/sizing_2024.csv` and `reports/extra/sizing_2025_2026.csv`.
