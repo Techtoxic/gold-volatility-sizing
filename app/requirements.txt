@@ -1,0 +1,6 @@
+# Streamlit Community Cloud reads this file (next to streamlit_app.py) instead of the root requirements.txt.
+# The app only reads app/data/ and needs no model libraries, so the install stays small.
+streamlit==1.68.0
+pandas==3.1.2
+numpy==2.4.6
+pyarrow==26.0.1
