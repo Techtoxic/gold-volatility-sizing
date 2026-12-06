@@ -24,6 +24,10 @@ def load_hours():
 hours = load_hours()
 events = load_events()
 
+hero("Replay a past hour", "Pick any hour from the two tests. See the lot each method chose before the hour, "
+     "then what the price did. The forecasts were made by models frozen in advance.")
+disclaimer()
+
 with st.container(border=True):
     c1, c2, c3 = st.columns([2, 2, 2])
     period = c1.radio("Test period", list(hours["period"].unique()), horizontal=True)
@@ -43,13 +47,12 @@ with st.container(border=True):
 row = on_day.iloc[pick]
 move = row["price_next"] - row["price"]
 
-pills = [(period, "gold"), (f"price ${row['price']:,.2f} at the forecast", "muted")]
+tags = [(period, "plain"), (f"Price ${row['price']:,.2f} when the forecast was made", "plain")]
 if row["is_news"]:
-    pills.insert(1, ("Scheduled US release this hour", "news"))
-hero("Replay a past hour", both_clocks(row["target_hour"]),
-     "The forecast was made at the end of the previous hour by a model frozen in advance. See the lot each method "
-     "would have chosen, then what the price did.", pills)
-disclaimer()
+    tags.insert(0, ("Scheduled US release this hour", "news"))
+st.subheader(both_clocks(row["target_hour"]))
+st.markdown("".join(f'<span class="tag tag-{k}">{x}</span>' for x, k in tags), unsafe_allow_html=True)
+st.write("")
 
 with st.expander("Try your own forecast"):
     override = st.number_input("Your own forecast move F in dollars (0 = use the models)", min_value=0.0,

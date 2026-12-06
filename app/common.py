@@ -29,41 +29,47 @@ COLOURS = {"HAR-X": "#1d9e75", "LightGBM": "#7f77dd", "HAR": "#378add", "Fixed l
 
 CSS = """
 <style>
-.block-container {padding-top: 2.2rem; max-width: 1180px;}
-.hero {padding: 1.5rem 1.7rem 1.3rem; border-radius: 16px; margin-bottom: 1rem;
-       background: linear-gradient(135deg, rgba(212,167,44,.20), rgba(212,167,44,.03) 60%);
-       border: 1px solid rgba(212,167,44,.35);}
-.hero .eyebrow {text-transform: uppercase; letter-spacing: .09em; font-size: .75rem; color: #d4a72c;
-                font-weight: 700; margin-bottom: .35rem;}
-.hero .title {font-size: 2.1rem; font-weight: 700; line-height: 1.15; margin: 0 0 .45rem;}
-.hero .sub {font-size: 1.05rem; opacity: .82; margin: 0; max-width: 60rem;}
-.pill {display: inline-block; padding: .18rem .7rem; border-radius: 999px; font-size: .8rem; font-weight: 600;
-       margin: .55rem .35rem 0 0;}
-.pill-gold {background: rgba(212,167,44,.18); color: #f0c95a;}
-.pill-news {background: rgba(226,75,74,.18); color: #f4a3a2;}
-.pill-ok {background: rgba(29,158,117,.20); color: #5dcaa5;}
-.pill-muted {background: rgba(180,178,169,.16); color: #d3d1c7;}
-.pill-bad {background: rgba(226,75,74,.22); color: #f4a3a2;}
-.tile {border: 1px solid rgba(255,255,255,.09); border-radius: 14px; padding: 1rem 1.15rem;
-       background: rgba(255,255,255,.03); height: 100%;}
-.tile .label {font-size: .74rem; opacity: .7; text-transform: uppercase; letter-spacing: .06em;}
-.tile .value {font-size: 1.95rem; font-weight: 700; margin: .15rem 0 .1rem;}
-.tile .note {font-size: .86rem; opacity: .75;}
-.step {border-left: 3px solid #d4a72c; padding: .2rem 0 .2rem .9rem; height: 100%;}
-.step .n {font-size: .74rem; color: #d4a72c; font-weight: 700; letter-spacing: .06em;}
-.step .t {font-weight: 650; font-size: 1.02rem; margin: .1rem 0;}
-.step .d {font-size: .88rem; opacity: .78;}
-.card-head {display: flex; align-items: center; gap: .55rem; margin-bottom: .1rem;}
-.card-head .dot {width: .75rem; height: .75rem; border-radius: 50%;}
-.card-head .name {font-weight: 700; font-size: 1.1rem;}
-.card-head .role {font-size: .8rem; opacity: .65; margin-left: auto;}
-[class*="st-key-card_"] [data-testid="stMetricValue"] {font-size: 1.55rem;}
-.st-key-card_harx {border-top: 4px solid #1d9e75 !important;}
-.st-key-card_lgbm {border-top: 4px solid #7f77dd !important;}
-.st-key-card_fixed {border-top: 4px solid #b4b2a9 !important;}
-.st-key-card_own {border-top: 4px solid #d4a72c !important;}
-[data-testid="stSidebar"] .brand {font-weight: 700; font-size: 1.05rem;}
-[data-testid="stSidebar"] .brand span {color: #d4a72c;}
+.block-container {padding-top: 4.5rem; padding-bottom: 4rem; max-width: 1140px;}
+.page-head {margin: 0 0 1.4rem;}
+.page-head .title {font-size: clamp(1.55rem, 2.6vw, 2.1rem); font-weight: 700; line-height: 1.2; margin: 0 0 .45rem;}
+.page-head .sub {font-size: 1rem; line-height: 1.55; color: rgba(232,230,225,.70); margin: 0; max-width: 44rem;}
+.tag {display: inline-block; padding: .1rem .55rem; border-radius: 6px; font-size: .8rem; margin: .7rem .35rem 0 0;
+      border: 1px solid rgba(255,255,255,.14); color: rgba(232,230,225,.78); white-space: nowrap;}
+.tag-news {border-color: rgba(226,75,74,.55); color: #f4a3a2;}
+.tag-ok {border-color: rgba(29,158,117,.65); color: #5dcaa5;}
+.tag-bad {border-color: rgba(226,75,74,.55); color: #f4a3a2;}
+.tile {border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: .9rem 1rem; background: #171a21;
+       height: 100%;}
+.tile .label {font-size: .86rem; color: rgba(232,230,225,.62);}
+.tile .value {font-size: 1.7rem; font-weight: 700; margin: .15rem 0 .2rem; font-variant-numeric: tabular-nums;}
+.tile .note {font-size: .84rem; line-height: 1.45; color: rgba(232,230,225,.58);}
+.step .n {display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem;
+          border-radius: 50%; border: 1px solid rgba(255,255,255,.16); font-size: .8rem; font-weight: 600;
+          margin-bottom: .45rem;}
+.step .t {font-weight: 600; margin-bottom: .2rem;}
+.step .d {font-size: .9rem; line-height: 1.5; color: rgba(232,230,225,.68);}
+.card-head {display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin-bottom: .15rem;}
+.card-head .dot {width: .6rem; height: .6rem; border-radius: 50%; align-self: center;}
+.card-head .name {font-weight: 700; font-size: 1.05rem;}
+.card-head .role {font-size: .8rem; color: rgba(232,230,225,.55);}
+[class*="st-key-card_"] [data-testid="stMetricValue"] {font-size: 1.45rem;}
+[class*="st-key-card_"] [data-testid="stMetricLabel"] p {font-size: .82rem; color: rgba(232,230,225,.62);}
+.st-key-card_harx {border-top: 3px solid #1d9e75 !important;}
+.st-key-card_lgbm {border-top: 3px solid #7f77dd !important;}
+.st-key-card_fixed {border-top: 3px solid #b4b2a9 !important;}
+.st-key-card_own {border-top: 3px solid #d4a72c !important;}
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {padding-top: .5rem;}
+[data-testid="stSidebar"] .side-title {font-size: .78rem; font-weight: 600; letter-spacing: .04em;
+                                       color: rgba(232,230,225,.55); margin: .2rem 0 .4rem;}
+[data-testid="stSidebar"] .side-note {font-size: .8rem; line-height: 1.45; color: rgba(232,230,225,.5);
+                                      border-top: 1px solid rgba(255,255,255,.08); padding-top: .8rem;
+                                      margin-top: .6rem;}
+@media (max-width: 640px) {
+  .block-container {padding: 4rem 1rem 3rem;}
+  .tile, .step {margin-bottom: .6rem;}
+  .tile .value {font-size: 1.5rem;}
+  h3 {font-size: 1.3rem !important;}
+}
 </style>
 """
 
@@ -73,11 +79,11 @@ def style():
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-def hero(eyebrow, title, sub, pills=()):
-    """The banner at the top of each page. pills: (text, kind) with kind gold/news/ok/muted/bad."""
-    tags = "".join(f'<span class="pill pill-{kind}">{escape(text)}</span>' for text, kind in pills)
-    st.markdown(f'<div class="hero"><div class="eyebrow">{escape(eyebrow)}</div><div class="title">'
-                f'{escape(title)}</div><p class="sub">{escape(sub)}</p>{tags}</div>', unsafe_allow_html=True)
+def hero(title, sub, tags=()):
+    """Page title, one line of explanation, and optional tags: (text, kind) with kind plain/news/ok/bad."""
+    chips = "".join(f'<span class="tag tag-{kind}">{escape(text)}</span>' for text, kind in tags)
+    st.markdown(f'<div class="page-head"><div class="title">{escape(title)}</div><p class="sub">{escape(sub)}</p>'
+                f'{chips}</div>', unsafe_allow_html=True)
 
 
 def tile(col, label, value, note):
@@ -87,7 +93,7 @@ def tile(col, label, value, note):
 
 
 def step(col, number, title, text):
-    col.markdown(f'<div class="step"><div class="n">STEP {number}</div><div class="t">{escape(title)}</div>'
+    col.markdown(f'<div class="step"><div class="n">{number}</div><div class="t">{escape(title)}</div>'
                  f'<div class="d">{escape(text)}</div></div>', unsafe_allow_html=True)
 
 
@@ -107,8 +113,7 @@ def trade_settings():
             {f"keep_{key}": st.session_state[key]}), **kw)
 
     with st.sidebar:
-        st.markdown('<div class="brand">Gold <span>volatility</span> sizer</div>', unsafe_allow_html=True)
-        st.subheader("Your trade settings")
+        st.markdown('<div class="side-title">YOUR TRADE</div>', unsafe_allow_html=True)
         s = {"balance": field("Account balance (USD)", "balance", min_value=100.0, step=500.0, format="%.0f"),
              "risk_pct": field("Risk per trade (%)", "risk_pct", min_value=0.1, max_value=10.0, step=0.1),
              "k": field("Stop multiple k (stop = k x forecast move)", "k", min_value=0.5, step=0.5)}
@@ -116,7 +121,8 @@ def trade_settings():
             s.update({"contract": field("Contract size (oz per lot)", "contract", min_value=1.0, step=1.0),
                       "lot_step": field("Lot step", "lot_step", min_value=0.001, step=0.01, format="%.3f"),
                       "min_lot": field("Minimum lot", "min_lot", min_value=0.001, step=0.01, format="%.3f")})
-        st.caption("Lot sizes use only the numbers above, never a connected trading account.")
+        st.markdown('<div class="side-note">Lot sizes use only the numbers above, never a connected trading '
+                    'account. Educational tool; not advice.</div>', unsafe_allow_html=True)
     return s
 
 
@@ -159,7 +165,7 @@ def show_events(events, t):
     if soon.empty:
         st.caption("No scheduled US release (jobs report, inflation, Fed decision) in the next 24 hours.")
     for e in soon.itertuples():
-        st.markdown(f'<span class="pill pill-news">{escape(e.event_type)}</span> {both_clocks(e.release_utc)}',
+        st.markdown(f'<span class="tag tag-news">{escape(e.event_type)}</span> {both_clocks(e.release_utc)}',
                     unsafe_allow_html=True)
 
 

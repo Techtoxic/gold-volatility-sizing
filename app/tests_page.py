@@ -12,12 +12,10 @@ from common import (ARM_NAMES, COLOURS, MODEL_NAMES, PERIOD_TEXT, decision, disc
                     step, tile, trade_settings)
 
 s = trade_settings()
-hero("XAU/USD · next-hour volatility · position sizing",
-     "Safer lot sizes for gold, from a volatility forecast",
+hero("Safer lot sizes for gold, from a volatility forecast",
      "Every hour a model forecasts how far gold is likely to move in the next hour. The lot is sized so that a "
      "stop that far away loses a fixed share of the account. Calm hours allow a bigger lot; busy hours, such as "
-     "a US jobs report, get a smaller one or a skip. It does not predict direction.",
-     [("Tested on 2024, run once", "gold"), ("Re-tested on 2025-26", "gold"), ("HAR-X sizes the lots", "muted")])
+     "a US jobs report, get a smaller one or a skip. It does not predict direction.")
 disclaimer()
 
 summary = load_summary()
@@ -65,8 +63,8 @@ c = st.columns(2)
 for col, t in zip(c, summary):
     with col.container(border=True):
         st.markdown(PERIOD_TEXT[t["label"]])
-        st.markdown(f'<span class="pill pill-muted">{t["hours"]:,} trading hours</span>'
-                    f'<span class="pill pill-news">{t["news_hours"]} with a US release</span>',
+        st.markdown(f'<span class="tag tag-plain">{t["hours"]:,} trading hours</span>'
+                    f'<span class="tag tag-news">{t["news_hours"]} with a US release</span>',
                     unsafe_allow_html=True)
 st.caption("Forecasts are made at the end of each hour for the next one, using only data available then. "
            "Six forecasting models are compared (seasonal average, HAR, HAR-X, GARCH, LightGBM, LSTM); lots "
@@ -74,27 +72,29 @@ st.caption("Forecasts are made at the end of each hour for the next one, using o
 
 st.write("")
 st.subheader("What the tests found")
-safety, accuracy, accounts = st.tabs(["1 · Does it keep losses near 1%?", "2 · Did machine learning help?",
-                                      "3 · Small accounts"])
+safety, accuracy, accounts = st.tabs(["Losses near 1%?", "Did ML help?", "Small accounts"])
 
 with safety:
     st.markdown("Share of hours where a trader **on the wrong side** would have lost **more than 1%** of the "
                 "account. Lower is safer.")
-    rows = [{"test": t["label"], "method": ARM_NAMES[k], "share": v}
-            for t in summary for k, v in t["exceedance"].items()]
     order = [ARM_NAMES[k] for k in ("fixed", "monthly", "har", "harx", "best_ml_lgbm")]
-    base = alt.Chart().encode(
-        x=alt.X("share:Q", title="Hours losing more than 1% if wrong", axis=alt.Axis(format="%", grid=False)),
-        y=alt.Y("method:N", sort=order, title=None),
-        tooltip=[alt.Tooltip("test:N"), alt.Tooltip("method:N"), alt.Tooltip("share:Q", format=".1%")])
-    bars = base.mark_bar(cornerRadiusEnd=4, size=18).encode(
-        color=alt.Color("method:N", sort=order, legend=None,
-                        scale=alt.Scale(domain=order, range=[COLOURS[m] for m in order])))
-    labels = base.mark_text(align="left", dx=5, color="#c9c7c0").encode(text=alt.Text("share:Q", format=".1%"))
-    chart = alt.layer(bars, labels, data=pd.DataFrame(rows)).properties(height=150, width=520).facet(
-        row=alt.Row("test:N", title=None, header=alt.Header(labelAngle=0, labelAlign="left", labelFontSize=14,
-                                                            labelFontWeight="bold")))
-    st.altair_chart(chart.configure_view(stroke=None), use_container_width=False)
+    top = max(v for t in summary for v in t["exceedance"].values()) * 1.18   # same scale in both charts
+    for col, t in zip(st.columns(2, gap="large"), summary):
+        rows = pd.DataFrame([{"method": ARM_NAMES[k], "share": v} for k, v in t["exceedance"].items()])
+        base = alt.Chart(rows).encode(
+            x=alt.X("share:Q", title=None, scale=alt.Scale(domain=[0, top]), axis=alt.Axis(format="%", grid=False,
+                                                                                         tickCount=4)),
+            y=alt.Y("method:N", sort=order, title=None),
+            tooltip=[alt.Tooltip("method:N"), alt.Tooltip("share:Q", format=".1%")])
+        bars = base.mark_bar(cornerRadiusEnd=4, size=16).encode(
+            color=alt.Color("method:N", legend=None, scale=alt.Scale(domain=order,
+                                                                     range=[COLOURS[m] for m in order])))
+        labels = base.mark_text(align="left", dx=4, color="#c9c7c0").encode(
+            text=alt.Text("share:Q", format=".1%"))
+        with col:
+            st.markdown(f"**{t['label']}**")
+            st.altair_chart((bars + labels).properties(height=170).configure_view(stroke=None),
+                            use_container_width=True)
     st.success(
         f"**Yes.** A fixed lot sized on the previous year exceeded 1% in {a['exceedance']['fixed']:.1%} of hours "
         f"in 2024 and {b['exceedance']['fixed']:.1%} in 2025-26, when gold became far more volatile. Lots sized "

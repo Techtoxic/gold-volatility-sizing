@@ -22,8 +22,8 @@ from common import (COLOURS, MODEL_NOTE, ROOT, both_clocks, decision_card, discl
 
 LIVE = Path(os.environ.get("VOLSIZE_LIVE_DIR", ROOT / "live"))   # tests point this at a temporary folder
 MODELS = [("harx", "HAR-X", "sizes the lots", "move_usd_harx"), ("lgbm", "LightGBM", "shown beside", "move_usd_lgbm")]
-STATE_PILL = {"open": ("Market open", "ok"), "closed": ("Market closed", "muted"), "stale": ("No fresh prices", "bad"),
-              "error": ("Feed error", "bad")}
+STATE_TAG = {"open": ("Market open", "ok"), "closed": ("Market closed", "plain"), "stale": ("No fresh prices", "bad"),
+             "error": ("Feed error", "bad")}
 
 s = trade_settings()
 
@@ -46,19 +46,19 @@ def live_panel():
     fresh = status is not None and now - pd.Timestamp(status["now_utc"]) <= pd.Timedelta(minutes=2)
 
     if status is None:
-        hero("Live · XAU/USD", "Next-hour gold volatility",
+        hero("Live: next-hour gold volatility",
              "Live mode runs on the presenter's laptop, next to a MetaTrader 5 price feed. This hosted copy has no "
-             "price feed, so it shows no live forecast.", [("No live feed here", "muted")])
+             "price feed, so it shows no live forecast.")
         disclaimer()
         st.info("To see the method on real hours, open **Replay a past hour** in the menu: every hour of the 2024 "
                 "and 2025-26 tests, with the forecasts the frozen models made at the time.")
         return
 
-    pill = STATE_PILL.get(status["state"], ("Unknown", "muted")) if fresh else ("Live mode not running", "bad")
+    tag = STATE_TAG.get(status["state"], ("Unknown", "plain")) if fresh else ("Live mode not running", "bad")
     upcoming = (f" Next forecast at {both_clocks(next_forecast_time(now))}."
                 if fresh and status["state"] == "open" else "")
-    hero("Live · XAU/USD", "Next-hour gold volatility", f"Checked {both_clocks(status['now_utc'])}.{upcoming}",
-         [pill, (f"Feed: {status.get('symbol', '')}", "muted")])
+    hero("Live: next-hour gold volatility", f"Checked {both_clocks(status['now_utc'])}.{upcoming}",
+         [tag, (f"Price feed: {status.get('symbol', '')}", "plain")])
     disclaimer()
     if not fresh:
         st.error("Live mode is not running (no status in the last 2 minutes). Nothing below is current.")
