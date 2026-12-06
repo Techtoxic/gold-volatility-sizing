@@ -1,5 +1,5 @@
 # Data never goes into git (CLAUDE.md rule 5)
-data/
+/data/
 
 # Python
 .venv/
