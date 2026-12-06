@@ -1,0 +1,3 @@
+check,qlike_rerun,qlike_saved,same_to_4_decimals,max_relative_diff_in_forecast,rows,missing,epochs_run
+lgbm_rerun_2022_2023,0.14654344483045625,0.146543,True,0.0,,,
+lstm_smoke_fit_2023-12,0.15916101860932455,0.15916101860932455,,0.0,417.0,0.0,"[50, 26, 25]"

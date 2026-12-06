@@ -108,6 +108,19 @@ class LSTMModel:
         self.seed = cfg["seed"]
         self.curves = []          # learning curves: one record per (month, seed, epoch)
 
+    @classmethod
+    def from_final(cls, hourly, final):
+        """Build the model from configs/final.yaml alone (Phase 5 and the smoke check)."""
+        f = final["lstm"]
+        if (list(f["sequence_inputs"]) != SEQ_SCALED + SEQ_CYCLIC
+                or list(f["head_inputs"]) != HEAD_SCALED + HEAD_BINARY + HEAD_CYCLIC):
+            raise ValueError("final.yaml LSTM inputs differ from the code's inputs")
+        if f["dense_units"] != 32:
+            raise ValueError("the network's dense layer is fixed at 32 units in this code")
+        cfg = {"seed": final["seed"], "models": {"lstm": {k: f[k] for k in (
+            "sequence_hours", "batch_size", "max_epochs", "patience", "early_stopping_share", "n_seeds")}}}
+        return cls(hourly, cfg, hidden=f["hidden_size"], dropout=f["dropout"], learning_rate=f["learning_rate"])
+
     # --- inputs ---------------------------------------------------------------------------------------------
     def positions(self, rows):
         """Position of each decision hour in the sequence table; -1 if it is missing or has < 48 hours before."""

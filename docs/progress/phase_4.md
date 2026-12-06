@@ -61,8 +61,10 @@ Outputs:
 **Tuning (QLIKE on 2022+2023):**
 
 - LightGBM: 30 settings scored 0.1465 to 0.1688, median 0.1507. The best is config 1: num_leaves 7,
-  learning_rate 0.05, min_data_in_leaf 50, feature_fraction 0.6, bagging_fraction 0.8, lambda_l2 10. It used
-  about 490 trees on average.
+  learning_rate 0.05, min_data_in_leaf 50, feature_fraction 0.6, bagging 0.8 (on: bagging_freq 1), lambda_l2 10. It
+  used about 490 trees on average.
+- Bagging check (lead request): every tuning run had `bagging_freq = 1`, so bagging_fraction was applied. The
+  trained model's own parameter dump confirms it: `bagging_fraction: 0.8`, `bagging_freq: 1`.
 - LSTM: hidden size 32 scored 0.1517 and hidden size 64 scored 0.1532, so hidden size 32 was chosen.
 
 **Comparison** on the same 8,674 rows (no rows were lost to the ML models). QLIKE, lower is better:
@@ -74,7 +76,22 @@ Outputs:
 | HAR-X | 0.1530 | 0.1487 | 0.920 | 0.1440 | 0.1452 |
 | GARCH | 0.2588 | 0.2139 | 8.166 | 0.2336 | 0.2279 |
 | **LightGBM** | **0.1465** | **0.1433** | **0.722** | **0.1379** | **0.1393** |
-| LSTM | 0.1517 | 0.1463 | 1.112 | 0.1449 | 0.1450 |
+| LSTM (hidden 32, chosen) | 0.1517 | 0.1463 | 1.112 | 0.1449 | 0.1450 |
+
+**Everything that was tried**, on the same rows (`reports/tables/validation_all_tried.csv`):
+
+| Setting | 2022+2023 all | ordinary | news | 2023 all | 2023 w/o Feb-Jul |
+|---|---|---|---|---|---|
+| LightGBM best of 30 (config 1, chosen) | 0.1465 | 0.1433 | 0.722 | 0.1379 | 0.1393 |
+| LightGBM median (config 16, rank 15 of 30) | 0.1505 | 0.1438 | 1.333 | 0.1401 | 0.1413 |
+| LightGBM worst of 30 (config 13) | 0.1688 | 0.1454 | 4.295 | 0.1548 | 0.1547 |
+| LSTM hidden 32 (chosen) | 0.1517 | 0.1463 | 1.112 | 0.1449 | 0.1450 |
+| LSTM hidden 64 | 0.1532 | 0.1471 | 1.232 | 0.1484 | 0.1499 |
+
+On ordinary hours every LightGBM setting stays within 0.1433-0.1454. The spread between settings comes almost
+entirely from the 49 news hours (0.72 to 4.30). The median LightGBM setting (0.1505) is still better than HAR-X
+(0.1530). All 30 settings are in `reports/tables/tuning_lgbm.csv`. The median of all 30 scores is 0.1507 (the
+average of ranks 15 and 16).
 
 RMSE of ln RV, all hours, 2022+2023: LightGBM 0.245, LSTM 0.249, HAR-X 0.251, HAR 0.263.
 
@@ -82,8 +99,8 @@ RMSE of ln RV, all hours, 2022+2023: LightGBM 0.245, LSTM 0.249, HAR-X 0.251, HA
 
 | Comparison | p (Holm-adjusted over the two ML models) |
 |---|---|
-| LightGBM vs HAR | 0.0000 / 0.0085 / 0.0295 |
-| LSTM vs HAR | 0.0001 / 0.0166 / 0.0369 |
+| LightGBM vs HAR | p < 0.0001 / 0.0085 / 0.0295 |
+| LSTM vs HAR | p < 0.0001 / 0.0166 / 0.0369 |
 | LightGBM vs HAR-X (secondary) | 0.0026 / 0.0372 / 0.0712 |
 | LSTM vs HAR-X (secondary) | 0.2304 / 0.6059 / 0.4702 |
 
@@ -115,7 +132,16 @@ and flatten after about 20-30 epochs, with no sign of overfitting.
 - 5 of 69 fits (month × seed) stopped at the 50-epoch cap instead of by early stopping. Their holdout loss was
   flat by then.
 
-## For the lead to approve (`configs/final.yaml`)
+## Reproducibility check before the freeze (`python -m volsize tune --model check-final`)
+
+Output: `reports/tables/final_reproducibility.csv`.
+
+- **LightGBM:** rebuilt from `configs/final.yaml` alone and re-run on the whole 2022+2023 walk-forward. QLIKE
+  0.146543, the same as the tuning run. Every forecast is bit-identical (maximum relative difference 0.0).
+- **LSTM:** a smoke fit from `final.yaml` alone on one month (refit for December 2023, 417 rows, 3 seeds, 50 / 26
+  / 25 epochs). Its forecasts are bit-identical to the saved tuning run (QLIKE for that month 0.159161 in both).
+
+## Approved by the lead (`configs/final.yaml`)
 
 - **Refit frequency:** monthly for every model, with an expanding window from 2019.
 - **LightGBM:** config 1 as above; early stopping on the last 20% with 50 rounds of patience; at most 5,000 trees.
@@ -123,6 +149,20 @@ and flatten after about 20-30 epochs, with no sign of overfitting.
   batch size 256, at most 50 epochs, patience 5, 3 seeds.
 - **App model:** LightGBM, chosen by the tie rule.
 - Seed 42, no bad-print removal, clock rule B.
+- The file also pins:
+  - LightGBM's full parameter set: seed 42, 4 threads, deterministic, bagging on;
+  - the early-stopping rule, with no refit on the full window;
+  - the LSTM's inputs, seeds 42/43/44 and torch threads (3);
+  - the 17 features, with the four news dummies kept;
+  - the smearing source of each model;
+  - the HAR, HAR-X, GARCH and seasonal specifications;
+  - the DM settings: 24 Newey-West lags, HLN correction, one-sided, Holm over {LightGBM, LSTM} vs HAR;
+  - the success criterion of brief 7.3, word for word (the code checks it against the brief);
+  - the tie-rule result;
+  - the five sizing arms, with k = 2 and 1% risk.
+
+Status: approved by the lead after the four checks above (bagging, pinned settings, reproducibility, everything
+tried).
 
 ## Open issues
 

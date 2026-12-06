@@ -28,25 +28,45 @@ def split_for_early_stopping(train, share):
     return train.iloc[:-n_hold], train.iloc[-n_hold:]
 
 
+def full_params(search_params, seed, n_threads):
+    """Every parameter passed to LightGBM: fixed settings plus one configuration from the search space.
+    bagging_freq = 1 switches bagging on (LightGBM ignores bagging_fraction while bagging_freq is 0)."""
+    return {"objective": "regression", "verbosity": -1, "seed": seed, "deterministic": True,
+            "num_threads": n_threads, "bagging_freq": 1, **search_params}
+
+
 class LGBM:
     name = "lgbm"
 
     def __init__(self, params, cfg, n_threads=4):
         """`params`: one configuration from the search space (num_leaves, learning_rate, ...)."""
-        self.params = {
-            "objective": "regression", "verbosity": -1, "seed": cfg["seed"], "deterministic": True,
-            "num_threads": n_threads, "bagging_freq": 1, **params,
-        }
+        self.params = full_params(params, cfg["seed"], n_threads)
         self.share = cfg["models"]["lgbm"]["early_stopping_share"]
+        self.max_rounds, self.stopping_rounds = MAX_ROUNDS, EARLY_STOPPING_ROUNDS
         self.fits = []          # one record per walk-forward month: best iteration and gain importance
+
+    @classmethod
+    def from_final(cls, final):
+        """Build the model from configs/final.yaml alone (Phase 5 and the reproducibility check)."""
+        f = final["lgbm"]
+        if list(final["features"]) != FEATURES or list(f["categorical"]) != CATEGORICAL:
+            raise ValueError("final.yaml feature list differs from the code's feature list")
+        if f["refit_on_full_window_at_best_iteration"]:
+            raise ValueError("this code fits on the first part of the window only")
+        model = cls.__new__(cls)
+        model.params = dict(f["lightgbm_params"])
+        model.share = f["early_stopping_share"]
+        model.max_rounds, model.stopping_rounds = f["max_rounds"], f["early_stopping_rounds"]
+        model.fits = []
+        return model
 
     def fit(self, train):
         fit_rows, hold_rows = split_for_early_stopping(train, self.share)
         d_fit = lgb.Dataset(fit_rows[FEATURES], fit_rows["y"], categorical_feature=CATEGORICAL,
                             free_raw_data=False)
         d_hold = lgb.Dataset(hold_rows[FEATURES], hold_rows["y"], reference=d_fit)
-        booster = lgb.train(self.params, d_fit, num_boost_round=MAX_ROUNDS, valid_sets=[d_hold],
-                            callbacks=[lgb.early_stopping(EARLY_STOPPING_ROUNDS, verbose=False)])
+        booster = lgb.train(self.params, d_fit, num_boost_round=self.max_rounds, valid_sets=[d_hold],
+                            callbacks=[lgb.early_stopping(self.stopping_rounds, verbose=False)])
         best = booster.best_iteration
         residuals = hold_rows["y"].to_numpy() - booster.predict(hold_rows[FEATURES], num_iteration=best)
         gain = booster.feature_importance(importance_type="gain", iteration=best)

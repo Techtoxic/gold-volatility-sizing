@@ -175,41 +175,124 @@ def choose_app_model(overall_qlike, dm_table, tie_p=APP_TIE_P):
             "app_model": best_ml if p < tie_p else "harx"}
 
 
-def write_final_yaml(cfg, best_lgbm, best_lstm, app_model, app_qlike):
-    """configs/final.yaml: the frozen settings for Phase 5 (brief 7.4)."""
+SUCCESS_CRITERION_BRIEF_7_3 = (
+    "Machine learning adds value only if an ML model's 2024 QLIKE is lower than HAR's **and** its Holm-adjusted "
+    "one-sided DM p-value is below 0.05. Otherwise the result is reported as a tie or a loss. Either answer is "
+    "valid. The app uses the model with the best 2023 QLIKE, whatever 2024 shows.")
+
+
+def brief_success_criterion():
+    """Section 7.3 of the brief, copied word for word from docs/PROJECT_BRIEF.md (checked, not retyped)."""
+    text = " ".join((PROJECT_ROOT / "docs" / "PROJECT_BRIEF.md").read_text(encoding="utf-8").split())
+    if SUCCESS_CRITERION_BRIEF_7_3 not in text:
+        raise ValueError("success criterion text no longer matches brief section 7.3")
+    return SUCCESS_CRITERION_BRIEF_7_3
+
+
+def final_settings(cfg, best_lgbm, best_lstm, app_choice, lstm_threads=3, lgbm_threads=4):
+    """Everything that affects the 2024 numbers, as one dict for configs/final.yaml (brief 7.4)."""
+    from volsize.models.har import HAR_COLUMNS, NEWS_COLUMNS, NY_HOURS
+    from volsize.models.lgbm import CATEGORICAL, full_params
+    from volsize.models.lstm import HEAD_BINARY, HEAD_CYCLIC, HEAD_SCALED, SEQ_CYCLIC, SEQ_SCALED
+    from volsize.models.seasonal import LOOKBACK_MIN_VALID
+
     space = cfg["models"]["lgbm"]["search_space"]
-    lgbm_params = {k: (float(best_lgbm[k]) if isinstance(space[k][0], float) else int(best_lgbm[k]))
-                   for k in space}
-    final = {
+    search = {k: (float(best_lgbm[k]) if isinstance(space[k][0], float) else int(best_lgbm[k])) for k in space}
+    lstm_cfg = cfg["models"]["lstm"]
+    ev = cfg["evaluation"]
+    return {
         "frozen_after_phase": 4,
-        "validation": "walk-forward 2022-01..2023-12, expanding window from 2019, monthly refit",
-        "refit_frequency": {"har": "monthly", "harx": "monthly", "garch": "monthly", "lgbm": "monthly",
-                            "lstm": "monthly"},
-        "lgbm": {"params": lgbm_params, "objective": "regression (L2) on y = ln RV_{h+1}",
-                 "categorical": ["ny_hour_next"], "early_stopping_share": cfg["models"]["lgbm"]["early_stopping_share"],
-                 "early_stopping_rounds": EARLY_STOPPING_ROUNDS, "max_rounds": MAX_ROUNDS,
-                 "validation_qlike_2022_2023": round(float(best_lgbm["qlike_2022_2023"]), 6),
-                 "config_id": int(best_lgbm["config_id"])},
-        "lstm": {"hidden_size": int(best_lstm["hidden_size"]), **LSTM_FIXED,
-                 "sequence_hours": cfg["models"]["lstm"]["sequence_hours"],
-                 "batch_size": cfg["models"]["lstm"]["batch_size"], "max_epochs": cfg["models"]["lstm"]["max_epochs"],
-                 "patience": cfg["models"]["lstm"]["patience"], "n_seeds": cfg["models"]["lstm"]["n_seeds"],
-                 "early_stopping_share": cfg["models"]["lstm"]["early_stopping_share"],
-                 "validation_qlike_2022_2023": round(float(best_lstm["qlike_2022_2023"]), 6)},
-        "app_model": app_model,
-        "app_model_rule": ("better ML model by 2022+2023 QLIKE if it beats HAR-X in a one-sided DM test with "
-                           "p < 0.10, else HAR-X (lead decisions; replaces brief 7.3)"),
-        "app_model_validation_qlike_2022_2023": round(float(app_qlike), 6),
         "seed": cfg["seed"],
-        "bad_print_rule": cfg["bad_print_rule"],
         "clock_rule": cfg["clock_rule"],
+        "bad_print_rule": cfg["bad_print_rule"],
+        "features": list(FEATURES),
+        "feature_note": "all 17 features kept, including the four news dummies LightGBM gives zero gain; "
+                        "no feature changes after seeing importances",
+        "walk_forward": {
+            "window": "expanding, from 2019-01-01",
+            "refit": "monthly for every model; a row belongs to the month of its target hour",
+            "validation_months": "2022-01..2023-12 (lead decision)",
+            "test_months": "2024-01..2024-12",
+            "scored_rows": "intersection of rows where every model has a forecast (lead decision 7)",
+        },
+        "seasonal": {"forecast": "mean RV^2 of the same New York hour over the previous 20 scheduled days",
+                     "lookback_days": cfg["models"]["seasonal"]["lookback_trading_days"],
+                     "min_valid_days": LOOKBACK_MIN_VALID, "smearing": "none (forecasts variance directly)"},
+        "har": {"regression": "OLS of y = ln RV_{h+1} on constant + " + " + ".join(HAR_COLUMNS)
+                              + " + New York-hour dummies of h+1",
+                "ny_hour_dummies": NY_HOURS[1:], "baseline_hour": NY_HOURS[0],
+                "smearing": "Duan, in-sample OLS residuals"},
+        "harx": {"regression": "HAR + " + " + ".join(NEWS_COLUMNS),
+                 "smearing": "Duan, in-sample OLS residuals"},
+        "garch": {"returns": "100 x ln(close / previous available hourly close); gaps spanned",
+                  "deseasonalise": "divide by New York-hour RMS return of the training data",
+                  "model": "GARCH(1,1), zero mean, arch package, rescale False",
+                  "distribution": cfg["models"]["garch"]["distribution"],
+                  "recursion": "parameters fixed within the month; starts from the training variance of x",
+                  "forecast": "sigma2 after the last return <= h, times profile(New York hour of h+1)^2 / 100^2",
+                  "smearing": "none (forecasts variance directly)"},
+        "lgbm": {
+            "lightgbm_params": full_params(search, cfg["seed"], lgbm_threads),
+            "categorical": list(CATEGORICAL),
+            "bagging": f"on (bagging_freq 1, bagging_fraction {search['bagging_fraction']})",
+            "max_rounds": MAX_ROUNDS,
+            "early_stopping_rounds": EARLY_STOPPING_ROUNDS,
+            "early_stopping_share": cfg["models"]["lgbm"]["early_stopping_share"],
+            "early_stopping_rule": "fit on the first 80% of each training window (time order), stop on the last 20%",
+            "refit_on_full_window_at_best_iteration": False,
+            "smearing": "Duan, residuals on the last-20% early-stopping holdout",
+            "config_id": int(best_lgbm["config_id"]),
+            "validation_qlike_2022_2023": round(float(best_lgbm["qlike_2022_2023"]), 6),
+        },
+        "lstm": {
+            "hidden_size": int(best_lstm["hidden_size"]), **LSTM_FIXED,
+            "sequence_hours": lstm_cfg["sequence_hours"], "batch_size": lstm_cfg["batch_size"],
+            "max_epochs": lstm_cfg["max_epochs"], "patience": lstm_cfg["patience"],
+            "n_seeds": lstm_cfg["n_seeds"], "seeds": [cfg["seed"] + k for k in range(lstm_cfg["n_seeds"])],
+            "early_stopping_share": lstm_cfg["early_stopping_share"],
+            "sequence_inputs": SEQ_SCALED + SEQ_CYCLIC, "head_inputs": HEAD_SCALED + HEAD_BINARY + HEAD_CYCLIC,
+            "standardisation": "inputs and target, statistics from the first 80% of each training window only",
+            "loss": "MSE on standardised y; Adam; best-epoch weights kept",
+            "torch_num_threads": lstm_threads,
+            "smearing": "Duan, residuals of the seed-averaged forecast (in ln RV units) on the last-20% holdout",
+            "validation_qlike_2022_2023": round(float(best_lstm["qlike_2022_2023"]), 6),
+        },
+        "evaluation": {
+            "metric": "QLIKE (primary); RMSE and MAE of ln RV; all, ordinary and news hours shown separately",
+            "dm": {"loss": "QLIKE", "differential": "L_benchmark - L_model", "hac": "Newey-West (Bartlett)",
+                   "lags": ev["dm_newey_west_lags"], "hln_correction": True, "sided": "one-sided, model better",
+                   "distribution": "t with T-1 degrees of freedom"},
+            "holm_family": ["lgbm vs har", "lstm vs har"],
+            "secondary": ["lgbm vs harx", "lstm vs harx (equal prominence, lead decision)",
+                          "harx, garch, seasonal vs har"],
+            "alpha": ev["alpha"],
+        },
+        "success_criterion_brief_7_3": brief_success_criterion(),
+        "success_criterion_note": "unchanged; the last sentence (app model) is replaced by the app rule below",
+        "app_model_rule": ("better ML model by 2022+2023 QLIKE is the app model only if it beats HAR-X in a "
+                           "one-sided DM test with p < 0.10, else HAR-X (lead decisions)"),
+        "app_model_choice": {k: (round(v, 6) if isinstance(v, float) else v) for k, v in app_choice.items()},
+        "app_model": app_choice["app_model"],
+        "sizing": {
+            "arms": ["fixed lot (RMS$ of 2023)", "monthly fixed lot (RMS$ of previous month)", "har", "harx",
+                     f"best ML ({app_choice['best_ml_model']})"],
+            **cfg["sizing"],
+        },
     }
+
+
+def write_final_yaml(final):
     path = PROJECT_ROOT / "configs" / "final.yaml"
     with open(path, "w", encoding="utf-8") as f:
         f.write("# Frozen settings for the Phase 5 final test (brief 7.4). Written by `python -m volsize tune "
                 "--model compare`.\n# Do not edit after the lead approves them.\n")
-        yaml.safe_dump(final, f, sort_keys=False)
+        yaml.safe_dump(final, f, sort_keys=False, width=110, allow_unicode=True)
     return path
+
+
+def load_final():
+    with open(PROJECT_ROOT / "configs" / "final.yaml", encoding="utf-8") as f:
+        return yaml.safe_load(f)
 
 
 def run_compare(cfg):
@@ -223,6 +306,7 @@ def run_compare(cfg):
         dms[set_name].round(5).to_csv(tables / f"validation_dm_{set_name}.csv", index=False)
     pd.Series(counts).rename("rows").to_csv(tables / "validation_rows.csv", index_label="item")
     lstm_table.round(6).to_csv(tables / "tuning_lstm.csv", index=False)
+    all_tried_table(cfg, frame).round(5).to_csv(tables / "validation_all_tried.csv", index=False)
 
     main = metrics["2022_2023"]
     overall = main[main["hours_subset"] == "all"].set_index("model")["qlike"]
@@ -237,14 +321,79 @@ def run_compare(cfg):
     curves = pd.read_csv(tables / f"lstm_learning_curves_h{hidden}.csv")
     plot_lstm_learning_curves(curves, hidden, figures / "lstm_learning_curves.png")
 
-    path = write_final_yaml(cfg, best_lgbm, best_lstm, app_model, overall[app_model])
+    path = write_final_yaml(final_settings(cfg, best_lgbm, best_lstm, app_choice))
     log.info("rows scored: %d; app model: %s (QLIKE %.5f); final settings in %s",
              counts["rows_scored"], app_model, overall[app_model], path)
     return 0
 
 
+def all_tried_table(cfg, frame):
+    """Validation scores of everything tried, on the same rows: LightGBM best, median (rank 15 of 30) and worst
+    settings, and both LSTM hidden sizes."""
+    d, tables = pred_dir(cfg), cfg["paths"]["tables"]
+    ranked = pd.read_csv(tables / "tuning_lgbm.csv").sort_values("qlike_2022_2023").reset_index(drop=True)
+    picks = {"lgbm_best": int(ranked.loc[0, "config_id"]), "lgbm_median": int(ranked.loc[14, "config_id"]),
+             "lgbm_worst": int(ranked.loc[len(ranked) - 1, "config_id"])}
+    all_lgbm = pd.read_parquet(d / "lgbm_all_configs.parquet")
+    tried = frame[["target_hour", "y", "rv2_target", "is_news"]].copy()
+    for label, i in picks.items():
+        tried[f"h_{label}"] = all_lgbm[f"h_lgbm_{i}"]
+        tried[f"log_{label}"] = all_lgbm[f"log_lgbm_{i}"]
+    for hidden in (32, 64):
+        p = pd.read_parquet(d / f"lstm_h{hidden}.parquet")
+        tried[f"h_lstm_h{hidden}"], tried[f"log_lstm_h{hidden}"] = p["h_lstm"], p["log_lstm"]
+    names = list(picks) + ["lstm_h32", "lstm_h64"]
+    out = []
+    for set_name, sub in evaluation_sets(tried, cfg).items():
+        t = pd.concat([score_by_subset(sub, m) for m in names], ignore_index=True)
+        out.append(t.assign(evaluation_set=set_name))
+    table = pd.concat(out, ignore_index=True)
+    table["config_id"] = table["model"].map(picks)
+    return table
+
+
+def run_check_final(cfg):
+    """Reproducibility check before the freeze (lead request): rebuild LightGBM from configs/final.yaml alone and
+    re-run the 2022+2023 walk-forward; smoke-fit the LSTM from final.yaml on one month and compare with the
+    saved tuning run."""
+    import torch
+
+    final = load_final()
+    rows, hourly = load_development(cfg)
+    common = common_index(cfg)
+    out = []
+
+    lgbm = LGBM.from_final(final)
+    pred = walk_forward(lgbm, rows, EVAL_MONTHS)
+    q = mean_qlike(pred, rows, "lgbm", common)
+    saved = final["lgbm"]["validation_qlike_2022_2023"]
+    i = final["lgbm"]["config_id"]
+    tuned = pd.read_parquet(pred_dir(cfg) / "lgbm_all_configs.parquet")[f"h_lgbm_{i}"]
+    max_rel = float((pred["h_lgbm"] / tuned.reindex(pred.index) - 1).abs().max())
+    out.append({"check": "lgbm_rerun_2022_2023", "qlike_rerun": q, "qlike_saved": saved,
+                "same_to_4_decimals": round(q, 4) == round(saved, 4),
+                "max_relative_diff_in_forecast": max_rel})
+
+    torch.set_num_threads(final["lstm"]["torch_num_threads"])
+    month = "2023-12"
+    lstm = LSTMModel.from_final(hourly, final)
+    smoke = walk_forward(lstm, rows, [month])
+    saved_lstm = pd.read_parquet(pred_dir(cfg) / f"lstm_h{final['lstm']['hidden_size']}.parquet")
+    saved_lstm = saved_lstm.reindex(smoke.index)
+    out.append({"check": f"lstm_smoke_fit_{month}", "qlike_rerun": mean_qlike(smoke, rows, "lstm", common),
+                "qlike_saved": mean_qlike(saved_lstm, rows, "lstm", common),
+                "same_to_4_decimals": None,
+                "max_relative_diff_in_forecast": float((smoke["h_lstm"] / saved_lstm["h_lstm"] - 1).abs().max()),
+                "rows": len(smoke), "missing": int(smoke["h_lstm"].isna().sum()),
+                "epochs_run": [int(e) for e in pd.DataFrame(lstm.curves).groupby("seed")["epoch"].max()]})
+    table = pd.DataFrame(out)
+    table.to_csv(cfg["paths"]["tables"] / "final_reproducibility.csv", index=False)
+    log.info("reproducibility check: %s", table.to_dict(orient="records"))
+    return 0
+
+
 def run(cfg, model="compare", hidden=None):
-    """CLI `tune --model lgbm | lstm --hidden N | compare`."""
+    """CLI `tune --model lgbm | lstm --hidden N | compare | check-final`."""
     if model == "lgbm":
         return run_lgbm(cfg)
     if model == "lstm":
@@ -253,4 +402,6 @@ def run(cfg, model="compare", hidden=None):
         return run_lstm(cfg, hidden)
     if model == "compare":
         return run_compare(cfg)
+    if model == "check-final":
+        return run_check_final(cfg)
     raise SystemExit(f"unknown --model {model}")

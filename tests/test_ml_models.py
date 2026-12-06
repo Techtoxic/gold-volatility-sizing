@@ -137,3 +137,22 @@ def test_app_model_tie_rule():
     dm.loc[0, "p_one_sided"] = 0.05
     out = choose_app_model(qlike, dm)
     assert out["app_model"] == "lgbm" and out["best_ml_model"] == "lgbm"
+
+
+def test_final_yaml_builds_the_frozen_models():
+    """configs/final.yaml must rebuild the models with the code's feature and input lists."""
+    from volsize.config import PROJECT_ROOT
+    from volsize.evaluation.tune import load_final
+
+    if not (PROJECT_ROOT / "configs" / "final.yaml").exists():
+        pytest.skip("final.yaml not written yet")
+    final = load_final()
+    model = LGBM.from_final(final)
+    assert model.params["bagging_freq"] == 1 and model.params["deterministic"] is True
+    assert final["lgbm"]["refit_on_full_window_at_best_iteration"] is False
+    hourly, _ = synthetic()
+    lstm = LSTMModel.from_final(hourly, final)
+    assert lstm.seq_len == 48 and lstm.n_seeds == 3 and lstm.hidden == final["lstm"]["hidden_size"]
+    broken = {**final, "features": final["features"][:-4]}
+    with pytest.raises(ValueError):
+        LGBM.from_final(broken)

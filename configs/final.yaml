@@ -1,29 +1,102 @@
 # Frozen settings for the Phase 5 final test (brief 7.4). Written by `python -m volsize tune --model compare`.
 # Do not edit after the lead approves them.
 frozen_after_phase: 4
-validation: walk-forward 2022-01..2023-12, expanding window from 2019, monthly refit
-refit_frequency:
-  har: monthly
-  harx: monthly
-  garch: monthly
-  lgbm: monthly
-  lstm: monthly
+seed: 42
+clock_rule: B_london_minus5
+bad_print_rule: none
+features:
+- ln_rv_h
+- ln_rv_day
+- ln_rv_week
+- ln_range_h
+- ln_range_24h
+- ret_h
+- abs_ret_h
+- ret_24h
+- ny_hour_next
+- utc_hour_next
+- ny_weekday_next
+- hours_since_open_next
+- nfp_next
+- cpi_next
+- fomc_next
+- event_in_h
+- hours_to_next_event
+feature_note: all 17 features kept, including the four news dummies LightGBM gives zero gain; no feature changes
+  after seeing importances
+walk_forward:
+  window: expanding, from 2019-01-01
+  refit: monthly for every model; a row belongs to the month of its target hour
+  validation_months: 2022-01..2023-12 (lead decision)
+  test_months: 2024-01..2024-12
+  scored_rows: intersection of rows where every model has a forecast (lead decision 7)
+seasonal:
+  forecast: mean RV^2 of the same New York hour over the previous 20 scheduled days
+  lookback_days: 20
+  min_valid_days: 10
+  smearing: none (forecasts variance directly)
+har:
+  regression: OLS of y = ln RV_{h+1} on constant + ln_rv_h + ln_rv_day + ln_rv_week + New York-hour dummies of h+1
+  ny_hour_dummies:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+  - 10
+  - 11
+  - 12
+  - 13
+  - 14
+  - 15
+  - 16
+  - 19
+  - 20
+  - 21
+  - 22
+  - 23
+  baseline_hour: 0
+  smearing: Duan, in-sample OLS residuals
+harx:
+  regression: HAR + nfp_next + cpi_next + fomc_next
+  smearing: Duan, in-sample OLS residuals
+garch:
+  returns: 100 x ln(close / previous available hourly close); gaps spanned
+  deseasonalise: divide by New York-hour RMS return of the training data
+  model: GARCH(1,1), zero mean, arch package, rescale False
+  distribution: t
+  recursion: parameters fixed within the month; starts from the training variance of x
+  forecast: sigma2 after the last return <= h, times profile(New York hour of h+1)^2 / 100^2
+  smearing: none (forecasts variance directly)
 lgbm:
-  params:
+  lightgbm_params:
+    objective: regression
+    verbosity: -1
+    seed: 42
+    deterministic: true
+    num_threads: 4
+    bagging_freq: 1
     num_leaves: 7
     learning_rate: 0.05
     min_data_in_leaf: 50
     feature_fraction: 0.6
     bagging_fraction: 0.8
     lambda_l2: 10.0
-  objective: regression (L2) on y = ln RV_{h+1}
   categorical:
   - ny_hour_next
-  early_stopping_share: 0.2
-  early_stopping_rounds: 50
+  bagging: on (bagging_freq 1, bagging_fraction 0.8)
   max_rounds: 5000
-  validation_qlike_2022_2023: 0.146543
+  early_stopping_rounds: 50
+  early_stopping_share: 0.2
+  early_stopping_rule: fit on the first 80% of each training window (time order), stop on the last 20%
+  refit_on_full_window_at_best_iteration: false
+  smearing: Duan, residuals on the last-20% early-stopping holdout
   config_id: 1
+  validation_qlike_2022_2023: 0.146543
 lstm:
   hidden_size: 32
   dropout: 0.2
@@ -34,12 +107,81 @@ lstm:
   max_epochs: 50
   patience: 5
   n_seeds: 3
+  seeds:
+  - 42
+  - 43
+  - 44
   early_stopping_share: 0.2
+  sequence_inputs:
+  - ln_rv
+  - ln_range
+  - abs_ret
+  - hour_sin
+  - hour_cos
+  - dow_sin
+  - dow_cos
+  head_inputs:
+  - hours_since_open_next
+  - hours_to_next_event
+  - nfp_next
+  - cpi_next
+  - fomc_next
+  - event_in_h
+  - ny_hour_sin
+  - ny_hour_cos
+  - utc_hour_sin
+  - utc_hour_cos
+  - dow_next_sin
+  - dow_next_cos
+  standardisation: inputs and target, statistics from the first 80% of each training window only
+  loss: MSE on standardised y; Adam; best-epoch weights kept
+  torch_num_threads: 3
+  smearing: Duan, residuals of the seed-averaged forecast (in ln RV units) on the last-20% holdout
   validation_qlike_2022_2023: 0.151726
+evaluation:
+  metric: QLIKE (primary); RMSE and MAE of ln RV; all, ordinary and news hours shown separately
+  dm:
+    loss: QLIKE
+    differential: L_benchmark - L_model
+    hac: Newey-West (Bartlett)
+    lags: 24
+    hln_correction: true
+    sided: one-sided, model better
+    distribution: t with T-1 degrees of freedom
+  holm_family:
+  - lgbm vs har
+  - lstm vs har
+  secondary:
+  - lgbm vs harx
+  - lstm vs harx (equal prominence, lead decision)
+  - harx, garch, seasonal vs har
+  alpha: 0.05
+success_criterion_brief_7_3: Machine learning adds value only if an ML model's 2024 QLIKE is lower than HAR's **and**
+  its Holm-adjusted one-sided DM p-value is below 0.05. Otherwise the result is reported as a tie or a loss. Either
+  answer is valid. The app uses the model with the best 2023 QLIKE, whatever 2024 shows.
+success_criterion_note: unchanged; the last sentence (app model) is replaced by the app rule below
+app_model_rule: better ML model by 2022+2023 QLIKE is the app model only if it beats HAR-X in a one-sided DM test
+  with p < 0.10, else HAR-X (lead decisions)
+app_model_choice:
+  best_ml_model: lgbm
+  best_ml_qlike: 0.146543
+  harx_qlike: 0.153026
+  dm_p_best_ml_vs_harx: 0.0013
+  tie_p: 0.1
+  app_model: lgbm
 app_model: lgbm
-app_model_rule: better ML model by 2022+2023 QLIKE if it beats HAR-X in a one-sided
-  DM test with p < 0.10, else HAR-X (lead decisions; replaces brief 7.3)
-app_model_validation_qlike_2022_2023: 0.146543
-seed: 42
-bad_print_rule: none
-clock_rule: B_london_minus5
+sizing:
+  arms:
+  - fixed lot (RMS$ of 2023)
+  - monthly fixed lot (RMS$ of previous month)
+  - har
+  - harx
+  - best ML (lgbm)
+  risk_share: 0.01
+  stop_multiple_k: 2
+  contract_oz_per_lot: 100
+  lot_step: 0.01
+  min_lot: 0.01
+  coin_flip_seeds: 1000
+  small_account_usd: 2000
+  medium_account_usd: 20000
