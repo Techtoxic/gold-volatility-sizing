@@ -32,11 +32,13 @@ BUILT_COMMANDS = {
     "features": "volsize.features.build",
     "baselines": "volsize.evaluation.walkforward",
     "tune": "volsize.evaluation.tune",
+    "final-test": "volsize.evaluation.final_test",
+    "simulate": "volsize.evaluation.simulate",
 }
 
 # command name -> phase that builds it (brief section 10)
 LATER_COMMANDS = {
-    "final-test": 5, "simulate": 5, "build-app-data": 6, "report": 7,
+    "build-app-data": 6, "report": 7,
 }
 
 
@@ -115,13 +117,16 @@ def main(argv=None):
             p.add_argument("--min-abs-return", type=float, default=None)
         if name in ("clean", "features", "baselines"):
             p.add_argument("--bad-print-rule", default=None, help="none | brief_8x | strict_sensitivity")
+        if name == "final-test":
+            p.add_argument("--confirm-single-run", action="store_true")
+            p.add_argument("--rerun-after-failure", default=None, metavar="REASON")
+        if name in ("final-test", "simulate"):
+            p.add_argument("--dry-run", action="store_true", help="run on December 2023 to check the code")
         if name == "tune":
             p.add_argument("--model", default="compare", help="lgbm | lstm | compare | check-final")
             p.add_argument("--hidden", type=int, default=None, help="LSTM hidden size (32 or 64)")
     for name, phase in LATER_COMMANDS.items():
-        p = sub.add_parser(name, help=f"(built in phase {phase})")
-        if name == "final-test":
-            p.add_argument("--confirm-single-run", action="store_true")
+        sub.add_parser(name, help=f"(built in phase {phase})")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -137,6 +142,10 @@ def main(argv=None):
             return module.run(cfg, args.bad_print_rule)
         if args.command == "tune":
             return module.run(cfg, args.model, args.hidden)
+        if args.command == "final-test":
+            return module.run(cfg, args.confirm_single_run, args.rerun_after_failure, args.dry_run)
+        if args.command == "simulate":
+            return module.run(cfg, args.dry_run)
         return module.run(cfg)
     print(f"'{args.command}' is not built yet (phase {LATER_COMMANDS[args.command]}).")
     return 2

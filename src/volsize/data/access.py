@@ -12,8 +12,13 @@ import inspect
 
 import pandas as pd
 
+from volsize.config import PROJECT_ROOT
+
 # Modules allowed to read test-year rows. Only the final test, as the brief says.
 ALLOWED_TEST_CALLERS = ("volsize.evaluation.final_test",)
+# Lead decision 5: once the final run has written LOCK.json, these may read 2024 too (sizing simulation, app data).
+ALLOWED_AFTER_LOCK = ("volsize.evaluation.simulate", "volsize.app_data")
+LOCK_PATH = PROJECT_ROOT / "reports" / "final" / "LOCK.json"
 
 
 class LockedYearError(RuntimeError):
@@ -51,11 +56,20 @@ def _calling_module():
     return frame.f_globals.get("__name__", "")
 
 
+def may_read_test_year(module, lock_path=None):
+    """True if `module` may read the test year now."""
+    lock_path = LOCK_PATH if lock_path is None else lock_path
+    if module in ALLOWED_TEST_CALLERS:
+        return True
+    return module in ALLOWED_AFTER_LOCK and lock_path.exists()
+
+
 def select_period(df, cfg, period, time_col=None):
     """Return the rows of `df` whose time falls in `period`. Refuses 'test' outside the final test."""
-    if period == "test" and _calling_module() not in ALLOWED_TEST_CALLERS:
+    if period == "test" and not may_read_test_year(_calling_module()):
         raise LockedYearError(
-            "The 2024 test year is locked. Only volsize.evaluation.final_test may read it (brief 7.4)."
+            "The 2024 test year is locked. Only volsize.evaluation.final_test may read it (brief 7.4); after "
+            "the final run (LOCK.json exists) also the sizing simulation and the app data (lead decision 5)."
         )
     times = df.index if time_col is None else df[time_col]
     start, end_exclusive = period_bounds(cfg, period)
