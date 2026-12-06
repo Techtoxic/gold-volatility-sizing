@@ -133,6 +133,7 @@ live:
   history_days: 21                       # MT5 minute history used to rebuild the features (week window = 120 h)
   forecast_at_second: 5                  # forecast for hour h+1 is made at hh:59:05, from bars up to hh:58
   realised_delay_minutes: 2              # realised RV of an hour is read 2 minutes after it ends
+  sizing_model: harx                     # lots sized with HAR-X; LightGBM shown beside it (DECISIONS.md 2026-12-06)
   stale_after_minutes: 5                 # newest bar older than this while the market should be open = stale feed
   poll_seconds: 15
   # The forecast must exist before hour h+1 starts, so hour h's last bar (minute 59) is not yet complete: hour h

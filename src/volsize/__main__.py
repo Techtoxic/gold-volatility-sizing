@@ -38,11 +38,13 @@ BUILT_COMMANDS = {
     "extra-test": "volsize.evaluation.extra_test",   # pre-declared 2025-26 test (DECISIONS.md, 2026-12-06)
     "feed-check": "volsize.feed_check",   # MT5 clock and feed check before live mode (lead request)
     "live": "volsize.live",   # live mode: hourly forecasts from the read-only MT5 feed (lead request)
+    "live-checks": "volsize.live_checks",
+    "build-app-data": "volsize.app_data",   # Phase 6: precomputed data for the Streamlit app   # HAR-X live refit, MT5 calibration, news-hour diagnostic
 }
 
 # command name -> phase that builds it (brief section 10)
 LATER_COMMANDS = {
-    "build-app-data": 6, "report": 7,
+    "report": 7,
 }
 
 

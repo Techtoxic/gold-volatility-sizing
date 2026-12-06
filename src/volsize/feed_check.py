@@ -157,8 +157,8 @@ def live_path_check(cfg, hd_minutes, mt_bars, hd_features, hours):
     batch = the feature rows of the pipeline (HistData, full hour h);
     live_hd = the live code path on HistData bars up to minute 58 of hour h (isolates the minute-59 shortcut);
     live_mt5 = the live code path on MT5 bars up to minute 58 (what live mode really does)."""
-    from volsize.live import decision_row, load_live_model
-    booster, meta = load_live_model(cfg)
+    from volsize.live import decision_row, load_live_models
+    booster = load_live_models(cfg)["lgbm"]["booster"]
     events = load_events(cfg)
     rows = []
     for h in hours:

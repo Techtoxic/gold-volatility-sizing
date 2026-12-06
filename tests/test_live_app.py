@@ -31,12 +31,13 @@ def test_open_market_shows_forecast_and_lot_size(tmp_path, monkeypatch):
     append_row(tmp_path / "forecasts.csv", FORECAST_COLUMNS, {
         "made_utc": (hour - pd.Timedelta(seconds=55)).isoformat(), "target_hour_utc": hour.isoformat(),
         "target_hour_new_york": "x", "target_hour_nairobi": "y", "price_at_decision": 4000.0,
-        "forecast_move_usd": 10.0, "news_in_target_hour": ""})
+        "sizing_model": "harx", "forecast_move_usd": 10.0, "move_usd_harx": 10.0, "move_usd_lgbm": 12.0,
+        "news_in_target_hour": ""})
     at = _run(tmp_path, monkeypatch)
-    values = {m.label: m.value for m in at.metric}
-    assert values["Forecast move this hour"] == "$10.00"
-    assert values["Stop distance"] == "$20.00"
-    assert values["Lot size (rounded down)"] == "0.05"          # 10,000 x 1% / $20 = 5 oz = 0.05 lot
+    lots = [m.value for m in at.metric if m.label == "Lot size (rounded down)"]
+    moves = [m.value for m in at.metric if m.label == "Forecast move this hour"]
+    assert moves == ["$10.00", "$12.00"]                      # HAR-X first (sizes the lots), LightGBM beside
+    assert lots == ["0.05", "0.04"]                          # 10,000 x 1% / $20 = 5 oz; / $24 = 4.2 oz -> 0.04
 
 
 def test_closed_and_stale_states_show_no_lot_size(tmp_path, monkeypatch):
@@ -52,3 +53,24 @@ def test_old_status_means_not_running(tmp_path, monkeypatch):
     at = _run(tmp_path, monkeypatch)
     assert any("not running" in e.value for e in at.error)
     assert len(at.metric) == 0
+
+
+REPLAY = str(Path(__file__).resolve().parents[1] / "app" / "replay_page.py")
+
+
+def test_replay_page_reproduces_the_brief_worked_example():
+    if not (Path(REPLAY).parent / "data" / "replay_hours.parquet").exists():
+        import pytest
+        pytest.skip("app data not built")
+    at = AppTest.from_file(REPLAY, default_timeout=60)
+    at.run()
+    assert not at.exception
+    assert any("Educational tool" in w.value for w in at.warning)          # disclaimer visible
+    at.number_input(key="balance").set_value(2000.0).run()
+    override = [n for n in at.number_input if n.label.startswith("Or type your own forecast")][0]
+    override.set_value(5.0).run()
+    assert [m.value for m in at.metric if m.label.startswith("Stop")] == ["$10.00"]
+    assert any(x.value == "Trade 0.02 lots" for x in at.success)
+    override = [n for n in at.number_input if n.label.startswith("Or type your own forecast")][0]
+    override.set_value(15.0).run()
+    assert any(x.value == "Even 0.01 lots risks 1.5%: skip, or accept the higher risk" for x in at.error)

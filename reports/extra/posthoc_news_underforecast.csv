@@ -1,0 +1,5 @@
+period,model,news_hours,mean_realised_over_mean_forecast_variance,median_realised_over_forecast_variance,under_forecast_hours,share_of_news_qlike_from_under_forecast_hours,mean_qlike_news,news_hours_realised_above_training_max,max_forecast_variance_on_news_hours,max_realised_variance_on_news_hours
+2024,lgbm,32,1.43385,1.31432,19,0.804083,0.355886,0,4.30325e-05,0.000128564
+2024,harx,32,1.20749,1.26477,22,0.698092,0.41925,0,7.76159e-05,0.000128564
+2025-26,lgbm,58,1.70072,0.899789,27,0.869645,0.67154,0,9.27695e-05,0.00033973
+2025-26,harx,58,0.726402,0.614112,15,0.33566,0.394496,0,0.000437703,0.00033973

@@ -1,2 +1,2 @@
 event_type,release_et,release_utc,source_url
-CPI,2026-12-10T08:30:00-05:00,2026-12-10T13:30:00+00:00,"FRED release calendar, release 10 (CPI), scheduled date queried 2026-12-06; BLS schedule page refuses scripts (HTTP 403): to be confirmed by hand on https://www.bls.gov/schedule/news_release/cpi.htm"
+CPI,2026-12-10T08:30:00-05:00,2026-12-10T13:30:00+00:00,"FRED release calendar, release 10 (CPI), scheduled date queried 2026-12-06; BLS schedule page refuses scripts (HTTP 403): confirmed by the lead by hand on https://www.bls.gov/schedule/news_release/cpi.htm on 2026-12-06"

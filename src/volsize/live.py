@@ -18,9 +18,10 @@ What happens each cycle (every `live.poll_seconds`):
 4. live/status.json is overwritten each cycle with the current state, for the app.
 Any error is logged to live/live.log and the loop carries on; it never stops on an error.
 
-Model: the final LightGBM refit (frozen final.yaml settings, targets before 2026-12-01), saved by
-`extra-test --stage fast` in data/models/. Lot sizes are NOT computed here: the app computes them from the
-balance and risk the user types in.
+Models: the walk-forward refits for December 2026 with the frozen final.yaml settings (targets before
+2026-12-01), in data/models/: HAR-X (`live-checks`), which the app uses to size lots, and LightGBM
+(`extra-test --stage fast`), shown beside it (DECISIONS.md, 2026-12-06). Lot sizes are NOT computed here: the app
+computes them from the balance and risk the user types in.
 """
 
 import csv
@@ -39,14 +40,17 @@ from volsize.evaluation.final_test import FINAL_YAML, sha256
 from volsize.features.build import FEATURES, calendar_features, news_features, past_features
 from volsize.features.targets import hourly_table
 from volsize.models.common import variance_from_log
+from volsize.models.har import HAR
 
 log = logging.getLogger(__name__)
 
 NAIROBI = "Africa/Nairobi"
 FORECAST_COLUMNS = ["made_utc", "decision_hour_utc", "target_hour_utc", "target_hour_new_york",
                     "target_hour_nairobi", "price_at_decision", "bars_used_until_utc", "n_returns_hour_h",
-                    "ln_rv_forecast", "variance_forecast", "forecast_move_usd", "news_in_target_hour",
-                    "symbol", "model_best_iteration"]
+                    "sizing_model", "forecast_move_usd", "move_usd_harx", "move_usd_lgbm",
+                    "ln_rv_harx", "ln_rv_lgbm", "variance_harx", "variance_lgbm", "news_in_target_hour",
+                    "symbol", "lgbm_best_iteration"]
+LIVE_MODELS = ("harx", "lgbm")
 REALISED_COLUMNS = ["target_hour_utc", "realised_rv", "realised_move_usd", "n_returns", "valid", "computed_utc"]
 
 
@@ -66,13 +70,28 @@ def live_events(cfg):
     return events.reset_index(drop=True)
 
 
-def load_live_model(cfg):
+def load_live_models(cfg):
+    """Both live models: HAR-X (sizes the lots, DECISIONS.md 2026-12-06) and LightGBM (shown beside it).
+    Each is the walk-forward refit for December 2026 with the frozen settings."""
     folder = cfg["paths"]["live_model"]
-    meta = json.loads((folder / "live_lgbm.json").read_text(encoding="utf-8"))
-    if meta["final_yaml_sha256"] != sha256(FINAL_YAML):
-        raise SystemExit("data/models/live_lgbm.* was not trained with the current configs/final.yaml.")
-    booster = lgb.Booster(model_file=str(folder / "live_lgbm.txt"))
-    return booster, meta
+    lgbm_meta = json.loads((folder / "live_lgbm.json").read_text(encoding="utf-8"))
+    harx_meta = json.loads((folder / "live_harx.json").read_text(encoding="utf-8"))
+    for meta in (lgbm_meta, harx_meta):
+        if meta["final_yaml_sha256"] != sha256(FINAL_YAML):
+            raise SystemExit(f"data/models/live_{meta['model']} was not trained with the current final.yaml.")
+    return {"lgbm": {"booster": lgb.Booster(model_file=str(folder / "live_lgbm.txt")), "meta": lgbm_meta},
+            "harx": {"fitted": {"beta": np.array(harx_meta["beta"]), "smear": harx_meta["smearing_factor"]},
+                     "meta": harx_meta}}
+
+
+def predict_ln_rv(models, row):
+    """ln RV forecast and variance forecast of each live model for one feature row."""
+    out = {}
+    mu = float(models["lgbm"]["booster"].predict(row)[0])
+    out["lgbm"] = (mu, float(variance_from_log([mu], models["lgbm"]["meta"]["smearing_factor"])[0]))
+    h = HAR(with_news=True).predict(models["harx"]["fitted"], row)
+    out["harx"] = (float(h["log"].iloc[0]), float(h["h"].iloc[0]))
+    return out
 
 
 def append_row(path, columns, row):
@@ -135,28 +154,34 @@ def events_in_hour(events, hour):
     return "+".join(hit["event_type"]) if len(hit) else ""
 
 
-def make_forecast(cfg, booster, meta, events, now, decision_hour):
-    """Forecast hour h+1 from bars up to (not including) minute 59 of hour h. Returns (record or None, reason)."""
+def make_forecast(cfg, models, events, now, decision_hour):
+    """Forecast hour h+1 from bars up to (not including) minute 59 of hour h, with both live models.
+    Returns (record or None, reason)."""
     live = cfg["live"]
     cutoff = min(decision_hour + pd.Timedelta(minutes=59), now.floor("min"))   # never use a forming bar
     bars = mt5_feed.minute_bars(live["symbol"], decision_hour - pd.Timedelta(days=live["history_days"]), cutoff,
                                 live["server_utc_offset_hours"])
+    bars = bars[bars["ts_utc"] < cutoff]        # whatever the feed returns, nothing at or after the cutoff is used
     row, table, reason = decision_row(bars, events, cfg, decision_hour)
     if row is None:
         return None, reason
-    price = table.loc[decision_hour, "close"]
-    mu = float(booster.predict(row)[0])
-    var = float(variance_from_log([mu], meta["smearing_factor"])[0])
+    price = float(table.loc[decision_hour, "close"])
+    f = predict_ln_rv(models, row)
+    move = {m: float(np.sqrt(f[m][1]) * price) for m in LIVE_MODELS}
+    sizing = live["sizing_model"]
     target = decision_hour + pd.Timedelta(hours=1)
     return {"made_utc": now.isoformat(timespec="seconds"), "decision_hour_utc": decision_hour.isoformat(),
             "target_hour_utc": target.isoformat(),
             "target_hour_new_york": target.tz_convert(NEW_YORK).strftime("%Y-%m-%d %H:%M"),
             "target_hour_nairobi": target.tz_convert(NAIROBI).strftime("%Y-%m-%d %H:%M"),
-            "price_at_decision": round(float(price), 3), "bars_used_until_utc": bars["ts_utc"].max().isoformat(),
-            "n_returns_hour_h": int(table.loc[decision_hour, "n_returns"]), "ln_rv_forecast": round(mu, 6),
-            "variance_forecast": var, "forecast_move_usd": round(float(np.sqrt(var) * price), 4),
+            "price_at_decision": round(price, 3), "bars_used_until_utc": bars["ts_utc"].max().isoformat(),
+            "n_returns_hour_h": int(table.loc[decision_hour, "n_returns"]), "sizing_model": sizing,
+            "forecast_move_usd": round(move[sizing], 4),
+            **{f"move_usd_{m}": round(move[m], 4) for m in LIVE_MODELS},
+            **{f"ln_rv_{m}": round(f[m][0], 6) for m in LIVE_MODELS},
+            **{f"variance_{m}": f[m][1] for m in LIVE_MODELS},
             "news_in_target_hour": events_in_hour(events, target), "symbol": live["symbol"],
-            "model_best_iteration": meta["best_iteration"]}, ""
+            "lgbm_best_iteration": models["lgbm"]["meta"]["best_iteration"]}, ""
 
 
 def realised_record(cfg, target_hour, now):
@@ -174,7 +199,7 @@ def realised_record(cfg, target_hour, now):
 
 # ---------- one cycle and the loop ----------
 
-def cycle(cfg, booster, meta, events, now):
+def cycle(cfg, models, events, now):
     live = cfg["live"]
     folder = cfg["paths"]["live"]
     tick = mt5_feed.last_tick_utc(live["symbol"], live["server_utc_offset_hours"])
@@ -199,12 +224,13 @@ def cycle(cfg, booster, meta, events, now):
         if state == "stale":
             status["forecast_note"] = f"No forecast for {target:%H:%M} UTC: {message}"
         else:
-            record, reason = make_forecast(cfg, booster, meta, events, now, hour)
+            record, reason = make_forecast(cfg, models, events, now, hour)
             if record is None:
                 status["forecast_note"] = f"No forecast for {target:%H:%M} UTC: {reason}"
             else:
                 append_row(folder / "forecasts.csv", FORECAST_COLUMNS, record)
-                log.info("forecast for %s UTC: move $%.2f", target, record["forecast_move_usd"])
+                log.info("forecast for %s UTC: move $%.2f (HAR-X) / $%.2f (LightGBM)", target,
+                         record["move_usd_harx"], record["move_usd_lgbm"])
 
     # Realised values for forecast hours that have ended.
     done = read_log(folder / "forecasts.csv")
@@ -230,12 +256,12 @@ def setup_file_log(folder):
 def replay(cfg, at):
     """One forecast as if the clock read `at` (UTC), from historical MT5 bars; printed and written to
     reports/live/replay_forecasts.csv, never to the live log. Used to check the code on real bars."""
-    booster, meta = load_live_model(cfg)
+    models = load_live_models(cfg)
     events = live_events(cfg)
     at = pd.Timestamp(at).tz_convert("UTC")
     mt5_feed.connect(cfg["live"]["symbol"])
     try:
-        record, reason = make_forecast(cfg, booster, meta, events, at, at.floor("h"))
+        record, reason = make_forecast(cfg, models, events, at, at.floor("h"))
     finally:
         mt5_feed.disconnect()
     if record is None:
@@ -278,10 +304,10 @@ def run(cfg, replay_at=None, max_cycles=None, news_until=None):
         return replay(cfg, replay_at)
     folder = cfg["paths"]["live"]
     setup_file_log(folder)
-    booster, meta = load_live_model(cfg)
+    models = load_live_models(cfg)
     events = live_events(cfg)
-    log.info("live mode started: symbol %s, model trained on targets before %s", cfg["live"]["symbol"],
-             meta["trained_on_targets_before_utc"])
+    log.info("live mode started: symbol %s, lots sized with %s, models trained on targets before %s",
+             cfg["live"]["symbol"], cfg["live"]["sizing_model"], models["lgbm"]["meta"]["trained_on_targets_before_utc"])
     connected, n = False, 0
     try:
         while max_cycles is None or n < max_cycles:
@@ -291,7 +317,7 @@ def run(cfg, replay_at=None, max_cycles=None, news_until=None):
                 if not connected:
                     mt5_feed.connect(cfg["live"]["symbol"])
                     connected = True
-                cycle(cfg, booster, meta, events, now)
+                cycle(cfg, models, events, now)
             except Exception as exc:                      # never stop: log, mark the status, try again
                 log.exception("live cycle failed: %s", exc)
                 connected = False

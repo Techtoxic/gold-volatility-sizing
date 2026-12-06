@@ -18,12 +18,14 @@ from volsize.config import PROJECT_ROOT
 ALLOWED_TEST_CALLERS = ("volsize.evaluation.final_test",)
 # Lead decision 5: once the final run has written LOCK.json, these may read 2024 too (sizing simulation, app data,
 # the 2025-26 extra test, which trains on 2024).
-ALLOWED_AFTER_LOCK = ("volsize.evaluation.simulate", "volsize.app_data", "volsize.evaluation.extra_test")
+ALLOWED_AFTER_LOCK = ("volsize.evaluation.simulate", "volsize.app_data", "volsize.evaluation.extra_test",
+                      "volsize.live_checks")
 LOCK_PATH = PROJECT_ROOT / "reports" / "final" / "LOCK.json"
 
 # The pre-declared 2025-26 extra test (DECISIONS.md, 2026-12-06): locked the same way until its own run.
 ALLOWED_EXTRA_CALLERS = ("volsize.evaluation.extra_test",)
-ALLOWED_AFTER_EXTRA_LOCK = ("volsize.evaluation.simulate", "volsize.app_data", "volsize.live", "volsize.feed_check")
+ALLOWED_AFTER_EXTRA_LOCK = ("volsize.evaluation.simulate", "volsize.app_data", "volsize.live", "volsize.feed_check",
+                            "volsize.live_checks")
 EXTRA_LOCK_PATH = PROJECT_ROOT / "reports" / "extra" / "LOCK.json"
 
 

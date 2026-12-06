@@ -94,3 +94,13 @@ def test_monthly_zips_are_read_in_order(tmp_path):
     (tmp_path / "HISTDATA_COM_ASCII_XAUUSD_M1_202605.zip").write_bytes(b"")
     with pytest.raises(FileNotFoundError):
         zips_for_year(tmp_path, 2026)
+
+
+def test_lot_decision_messages_match_the_brief_worked_example():
+    from volsize.sizing import lot_decision
+    quiet = lot_decision(2000, 0.01, 5.0)
+    assert quiet["stop_usd"] == 10 and quiet["lots"] == 0.02 and not quiet["skip"]
+    assert quiet["message"] == "Trade 0.02 lots"
+    jobs = lot_decision(2000, 0.01, 15.0)
+    assert jobs["stop_usd"] == 30 and jobs["skip"] and round(jobs["exact_lots"], 4) == 0.0067
+    assert jobs["message"] == "Even 0.01 lots risks 1.5%: skip, or accept the higher risk"
