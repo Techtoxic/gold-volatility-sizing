@@ -1,0 +1,10 @@
+period,lag_hours,hours,corr_rv,corr_ln_rv
+all,-1,900,0.4705,0.5222
+all,0,941,0.9987,0.9966
+all,1,900,0.4702,0.5246
+US summer time,-1,680,0.4474,0.5022
+US summer time,0,711,0.9984,0.9959
+US summer time,1,680,0.4475,0.5034
+US winter time,-1,220,0.4878,0.5404
+US winter time,0,230,0.9991,0.9984
+US winter time,1,220,0.4862,0.5454

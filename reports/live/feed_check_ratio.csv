@@ -1,0 +1,4 @@
+period,hours_both_valid,mean_rv_histdata,mean_rv_mt5,ratio_mean_rv_mt5_over_histdata,ratio_mean_rv2_mt5_over_histdata,median_hourly_ratio
+all,941,0.0024,0.0023,0.9797,0.9623,0.9795
+US summer time,711,0.0023,0.0022,0.9777,0.9586,0.9771
+US winter time,230,0.0026,0.0026,0.9851,0.971,0.985

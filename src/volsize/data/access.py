@@ -23,7 +23,7 @@ LOCK_PATH = PROJECT_ROOT / "reports" / "final" / "LOCK.json"
 
 # The pre-declared 2025-26 extra test (DECISIONS.md, 2026-12-06): locked the same way until its own run.
 ALLOWED_EXTRA_CALLERS = ("volsize.evaluation.extra_test",)
-ALLOWED_AFTER_EXTRA_LOCK = ("volsize.evaluation.simulate", "volsize.app_data", "volsize.live")
+ALLOWED_AFTER_EXTRA_LOCK = ("volsize.evaluation.simulate", "volsize.app_data", "volsize.live", "volsize.feed_check")
 EXTRA_LOCK_PATH = PROJECT_ROOT / "reports" / "extra" / "LOCK.json"
 
 

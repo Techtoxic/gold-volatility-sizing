@@ -36,6 +36,8 @@ BUILT_COMMANDS = {
     "simulate": "volsize.evaluation.simulate",
     "posthoc": "volsize.evaluation.posthoc",   # post-hoc description of the 2024 test (lead request)
     "extra-test": "volsize.evaluation.extra_test",   # pre-declared 2025-26 test (DECISIONS.md, 2026-12-06)
+    "feed-check": "volsize.feed_check",   # MT5 clock and feed check before live mode (lead request)
+    "live": "volsize.live",   # live mode: hourly forecasts from the read-only MT5 feed (lead request)
 }
 
 # command name -> phase that builds it (brief section 10)
@@ -132,6 +134,11 @@ def main(argv=None):
             p.add_argument("--stage", choices=["fast", "lstm"], default=None)
             p.add_argument("--preliminary-tables", action="store_true",
                            help="write DM and sizing tables from the finished fast stage (no model runs)")
+        if name == "live":
+            p.add_argument("--replay-at", default=None,
+                           help="one forecast as if the clock read this UTC time (historical MT5 bars)")
+            p.add_argument("--cycles", type=int, default=None, help="stop after this many cycles (testing)")
+            p.add_argument("--news-until", default=None, help="list scheduled news hours up to this date (demo)")
         if name in ("final-test", "simulate"):
             p.add_argument("--dry-run", action="store_true", help="run on December 2023 to check the code")
         if name == "tune":
@@ -161,6 +168,8 @@ def main(argv=None):
             return module.run(cfg, args.confirm_single_run, args.stage, args.preliminary_tables)
         if args.command == "simulate":
             return module.run(cfg, args.dry_run)
+        if args.command == "live":
+            return module.run(cfg, args.replay_at, args.cycles, args.news_until)
         return module.run(cfg)
     print(f"'{args.command}' is not built yet (phase {LATER_COMMANDS[args.command]}).")
     return 2

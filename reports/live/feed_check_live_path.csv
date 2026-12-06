@@ -1,0 +1,3 @@
+comparison,hours,corr_ln_forecast,mean_variance_ratio,median_variance_ratio,share_within_10pct
+live_hd vs batch,220,0.9992,1.002,1.0,0.9909
+live_mt5 vs batch,220,0.997,0.9787,0.9812,0.9136

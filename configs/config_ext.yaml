@@ -15,6 +15,9 @@ paths:
   tables: reports/tables/ext
   final: reports/final
   extra: reports/extra
+  live: live                             # live-mode log (forecasts.csv, realised.csv, status.json)
+  live_model: data/models               # final LightGBM refit (live_lgbm.txt + .json), git-ignored
+  live_events: configs/live_scheduled_events.csv   # upcoming releases not yet in the BLS archive
   app_data: app/data
   decisions: docs/DECISIONS.md
 
@@ -122,3 +125,17 @@ sizing:
   medium_account_usd: 20000
 
 seed: 42
+
+# Live mode (lead request 2026-12-06; brief section 9 stretch goal). Read-only MetaTrader 5 price feed.
+live:
+  symbol: XAUUSDc                        # the only gold symbol in the terminal (found 2026-12-06); use only this one
+  server_utc_offset_hours: 0             # broker server time = UTC (release spikes + feed-check lag test)
+  history_days: 21                       # MT5 minute history used to rebuild the features (week window = 120 h)
+  forecast_at_second: 5                  # forecast for hour h+1 is made at hh:59:05, from bars up to hh:58
+  realised_delay_minutes: 2              # realised RV of an hour is read 2 minutes after it ends
+  stale_after_minutes: 5                 # newest bar older than this while the market should be open = stale feed
+  poll_seconds: 15
+  # The forecast must exist before hour h+1 starts, so hour h's last bar (minute 59) is not yet complete: hour h
+  # is built from its first 59 minutes (RV scaled by 60/n as for any hour with a missing minute; close = minute 58,
+  # inside the last-5-minutes rule). DECISIONS.md 2026-12-06.
+  feed_check_weeks: 8                    # latest weeks covered by both HistData and MT5

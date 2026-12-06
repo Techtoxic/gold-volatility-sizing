@@ -1,0 +1,3 @@
+event,release_new_york,release_nairobi,news_hour_new_york,news_hour_nairobi,forecast_made_nairobi,date_source
+FOMC,Wed 2026-12-09 14:00,Wed 2026-12-09 22:00,14:00-15:00,22:00-23:00,21:59:05,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+CPI,Thu 2026-12-10 08:30,Thu 2026-12-10 16:30,08:00-09:00,16:00-17:00,15:59:05,"FRED release calendar, release 10 (CPI), scheduled date queried 2026-12-06; BLS schedule page refuses scripts (HTTP 403): to be confirmed by hand on https://www.bls.gov/schedule/news_release/cpi.htm"

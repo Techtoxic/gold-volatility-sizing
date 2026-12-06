@@ -18,3 +18,10 @@ Thumbs.db
 .DS_Store
 
 # NOTE: reports/final/LOCK.json is deliberately NOT ignored; it must be committed (brief 7.4).
+
+# Local tool settings
+.claude/settings.local.json
+
+# Live mode: the process log may hold terminal messages; forecasts.csv and realised.csv are committed
+/live/live.log
+/live/status.json

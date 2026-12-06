@@ -163,11 +163,37 @@ hours.
 |---|---|---|---|---|---|---|---|---|---|---|
 | Gap | -0.008 | 0.013 | 0.013 | 0.006 | 0.026 | 0.041 | 0.043 | **0.137** | 0.002 | -0.009 |
 
-- The largest gains come in the Asian evening after the daily reopen: 19:00-21:00 NY, plus 00:00 NY. The 21:00 NY
-  hour alone contributes 0.137.
+- The largest gains come in the hours after the daily reopen, when Tokyo and Shanghai are in their morning:
+  19:00-21:00 NY, plus 00:00 NY. The 21:00 NY hour alone contributes 0.137. (Wording corrected 2026-12-06: these
+  hours are the Tokyo/Shanghai morning, not the Asian evening.)
 - The 08:00 NY hour (24 of its 256 hours are news hours) gains 0.022.
 - HAR-X is slightly better at 01:00, 04:00, 12:00 and 23:00 NY.
 - Each hour has 236-256 target hours.
+
+**Optional diagnostic (lead request, post-hoc, no model changed): the evening gain split by US daylight saving.**
+Asian markets do not change their clocks, so the Tokyo/Shanghai morning falls one New York hour earlier in US
+winter. File: `reports/final/posthoc_asia_open_by_dst_2024.csv` (QLIKE gap HAR-X minus LightGBM, 2024).
+
+| NY hour | US DST | UTC hour | Hours | QLIKE HAR-X | QLIKE LightGBM | Gap |
+|---|---|---|---|---|---|---|
+| 19 | on | 23 | 158 | 0.182 | 0.125 | 0.057 |
+| 19 | off | 0 | 78 | 0.151 | 0.142 | 0.009 |
+| 20 | on | 0 | 167 | 0.184 | 0.170 | 0.014 |
+| 20 | off | **1** | 88 | **0.488** | 0.389 | **0.099** |
+| 21 | on | **1** | 165 | **0.518** | 0.341 | **0.177** |
+| 21 | off | 2 | 88 | 0.207 | 0.146 | 0.061 |
+| 22 | on | 2 | 168 | 0.145 | 0.142 | 0.003 |
+| 22 | off | 3 | 88 | 0.326 | 0.326 | -0.001 |
+| 0 | on | 4 | 168 | 0.137 | 0.092 | 0.045 |
+| 0 | off | 5 | 88 | 0.268 | 0.159 | 0.109 |
+
+- The hard hour for HAR-X is fixed in UTC, not in New York time: 01:00-02:00 UTC (09:00 Beijing, 10:00 Tokyo).
+  HAR-X's QLIKE there is about 0.5 in both seasons, against 0.15-0.21 in the neighbouring hours.
+- LightGBM's biggest gain sits on that UTC hour in both seasons: 21:00 NY in US summer (0.177) and 20:00 NY in US
+  winter (0.099). This fits the lead's explanation: HAR-X's New York-hour terms put that hour in the wrong place for
+  part of the year, while LightGBM also sees the UTC hour. It is a description of 2024, not a test.
+- Not everything follows this pattern: 00:00 NY gains 0.109 in US winter (05:00 UTC) and 19:00 NY gains 0.057 in
+  US summer (23:00 UTC, the first hour after the reopen).
 
 **Calibration, mean realised variance / mean forecast variance** (1 = right on average; above 1 = forecasts too
 low):
@@ -195,6 +221,9 @@ low):
   number of trees, so its residuals are optimistic (too small), and the correction comes out too small. This
   probably explains why LightGBM's forecasts ran about 5% low in 2024 (ratio 1.055). The validation ratio was
   smaller (1.019). The LSTM, smeared the same way, ran about 4% low (1.037).
+
+- LightGBM ran about 5% low in 2024 (1.055), so its lots run slightly large. This is likely why it isn't safer
+  than HAR despite better QLIKE. It is not corrected, because changing the model after the test isn't allowed.
 
 ## Open issues
 

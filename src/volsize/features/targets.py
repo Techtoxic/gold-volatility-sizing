@@ -24,9 +24,10 @@ from volsize.data.clean import valid_returns
 from volsize.data.clock import scheduled_hours
 
 
-def hourly_table(bars, cfg):
+def hourly_table(bars, cfg, grid=None):
     """Build the hourly table on the scheduled-hours grid from clean minute bars (columns ts_utc, high, low,
-    close). Hours with no bars stay in the table with n_returns = 0 and valid = False."""
+    close). Hours with no bars stay in the table with n_returns = 0 and valid = False. `grid`: the scheduled hours
+    to use; default every scheduled hour of cfg["years"] (live mode passes a short recent grid)."""
     bars = bars.sort_values("ts_utc").reset_index(drop=True)
     ret = valid_returns(bars["ts_utc"], bars["close"])
     hour = bars["ts_utc"].dt.floor("h")
@@ -43,8 +44,9 @@ def hourly_table(bars, cfg):
         "last_close": g["close"].last(),
     })
 
-    years = cfg["years"]
-    grid = scheduled_hours(f"{min(years)}-01-01", f"{max(years) + 1}-01-01")
+    if grid is None:
+        years = cfg["years"]
+        grid = scheduled_hours(f"{min(years)}-01-01", f"{max(years) + 1}-01-01")
     table = stats.reindex(grid)
     table.index.name = "hour_utc"
     table["n_returns"] = table["n_returns"].fillna(0).astype(int)

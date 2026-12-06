@@ -1,0 +1,2 @@
+made_utc,decision_hour_utc,target_hour_utc,target_hour_new_york,target_hour_nairobi,price_at_decision,bars_used_until_utc,n_returns_hour_h,ln_rv_forecast,variance_forecast,forecast_move_usd,news_in_target_hour,symbol,model_best_iteration
+2026-12-04T15:59:05+00:00,2026-12-04T15:00:00+00:00,2026-12-04T16:00:00+00:00,2026-12-04 11:00,2026-12-04 19:00,3733.263,2026-12-04T15:58:00+00:00,59,-5.47312,2.2017407090411405e-05,17.5175,,XAUUSDc,696
