@@ -2,5 +2,6 @@ step,count
 raw_rows,2079577
 exact_duplicates_dropped,360
 bad_price_bars_dropped,0
-bad_prints_removed,1441
-clean_rows,2077776
+bars_protected_by_release_window,120
+bad_prints_removed,1321
+clean_rows,2077896

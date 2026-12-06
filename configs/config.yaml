@@ -39,6 +39,8 @@ bad_prints:
   spike_multiple: 8                      # |r| > 8 x median |r| of the previous 60 valid bars ...
   lookback_bars: 60
   reversal_share: 0.5                    # ... and the next return reverses at least half of it
+  release_exempt_before_min: 2           # bars from 2 min before to 10 min after a scheduled NFP/CPI/FOMC release
+  release_exempt_after_min: 10           # are never treated as bad prints (lead decision 2026-12-06)
 
 # Brief section 5.2
 features:

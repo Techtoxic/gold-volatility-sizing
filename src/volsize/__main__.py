@@ -28,6 +28,7 @@ BUILT_COMMANDS = {
     "calendar": "volsize.data.calendar",
     "clock-check": "volsize.data.clock",   # extra step, not in the brief's list (brief 4.2; see DECISIONS.md)
     "clean": "volsize.data.clean",
+    "bad-print-check": "volsize.data.bad_print_check",   # extra diagnostic requested by the lead
 }
 
 # command name -> phase that builds it (brief section 10)
@@ -105,7 +106,10 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("setup-check", help="report Python, library versions and raw data files found")
     for name, module in BUILT_COMMANDS.items():
-        sub.add_parser(name, help=f"run {module}")
+        p = sub.add_parser(name, help=f"run {module}")
+        if name == "bad-print-check":
+            p.add_argument("--spike-multiple", type=float, default=None)
+            p.add_argument("--reversal-share", type=float, default=None)
     for name, phase in LATER_COMMANDS.items():
         p = sub.add_parser(name, help=f"(built in phase {phase})")
         if name == "final-test":
@@ -119,6 +123,8 @@ def main(argv=None):
         return setup_check(cfg)
     if args.command in BUILT_COMMANDS:
         module = importlib.import_module(BUILT_COMMANDS[args.command])
+        if args.command == "bad-print-check":
+            return module.run(cfg, args.spike_multiple, args.reversal_share)
         return module.run(cfg)
     print(f"'{args.command}' is not built yet (phase {LATER_COMMANDS[args.command]}).")
     return 2

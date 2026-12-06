@@ -1,0 +1,5 @@
+window,removed,share_of_removals,share_of_bars,ratio,clusters
+sunday_open_18h,16,0.2133,0.0084,25.3105,True
+daily_reopen_18h_mon_thu,9,0.12,0.0343,3.4957,True
+london_open_03h,0,0.0,0.0446,0.0,False
+new_york_open_0800_0929,6,0.08,0.0646,1.238,False

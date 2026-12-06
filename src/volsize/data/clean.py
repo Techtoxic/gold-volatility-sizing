@@ -8,6 +8,9 @@ Steps, in order:
    previous 60 valid returns AND whose next return reverses at least half of it (opposite sign, at least half the
    size). The next return must come from the next minute *in the same UTC hour*, so an hour's last bar is judged
    with its own hour only and nothing from hour h+1 leaks into hour h (lead decision). One pass, not repeated.
+   Bars from 2 minutes before to 10 minutes after a scheduled NFP, CPI or FOMC release are exempt: there a jump
+   followed by a partial reversal is a real market reaction, not a bad print (lead decision). Release times are
+   known in advance, so the exemption uses no future information.
 
 A "valid return" is ln(C_m / C_{m-1}) where bar m-1 is exactly one minute before bar m.
 
@@ -20,6 +23,7 @@ import logging
 import numpy as np
 import pandas as pd
 
+from volsize.data.calendar import load_events
 from volsize.data.clock import to_utc
 
 log = logging.getLogger(__name__)
@@ -53,8 +57,25 @@ def find_bad_prints(bars, spike_multiple=8, lookback=60, reversal_share=0.5):
     return (spike & reverses & same_hour).fillna(False)
 
 
-def clean_bars(raw, cfg):
-    """Apply steps 1-4. Returns (clean bars, removed bad prints, counts dict)."""
+def near_releases(ts_utc, release_utc, before_min, after_min):
+    """True for timestamps within [release - before_min, release + after_min] of any release time."""
+    def as_utc_ns(series):
+        return series.dt.tz_convert("UTC").dt.tz_localize(None).to_numpy(dtype="datetime64[ns]")
+
+    releases = np.sort(as_utc_ns(release_utc))
+    t = as_utc_ns(ts_utc)
+    # For each bar, the first release at or after (bar time - after_min): the bar is near it if that release is
+    # no later than (bar time + before_min).
+    idx = np.searchsorted(releases, t - np.timedelta64(after_min, "m"), side="left")
+    nxt = releases[np.minimum(idx, len(releases) - 1)]
+    near = (idx < len(releases)) & (nxt <= t + np.timedelta64(before_min, "m"))
+    return pd.Series(near, index=ts_utc.index)
+
+
+def clean_bars(raw, cfg, release_utc=None):
+    """Apply steps 1-4. Returns (clean bars, removed bad prints, counts dict).
+
+    `release_utc`: scheduled release times (UTC) for the exemption window; None means no exemption."""
     counts = {"raw_rows": len(raw)}
     bars = raw.sort_values("file_row")
     dup_ts = bars["ts_hd"].duplicated(keep="first")
@@ -76,6 +97,11 @@ def clean_bars(raw, cfg):
 
     bp = cfg["bad_prints"]
     bad = find_bad_prints(bars, bp["spike_multiple"], bp["lookback_bars"], bp["reversal_share"])
+    if release_utc is not None:
+        exempt = near_releases(bars["ts_utc"], release_utc, bp["release_exempt_before_min"],
+                               bp["release_exempt_after_min"])
+        counts["bars_protected_by_release_window"] = int((bad & exempt).sum())
+        bad = bad & ~exempt
     counts["bad_prints_removed"] = int(bad.sum())
     removed = bars.loc[bad, ["ts_utc"] + PRICE_COLUMNS]
     clean = bars.loc[~bad, ["ts_utc"] + PRICE_COLUMNS].reset_index(drop=True)
@@ -87,7 +113,8 @@ def run(cfg):
     """CLI `clean`: write the clean minute bars and the removed bad prints."""
     paths = cfg["paths"]
     raw = pd.read_parquet(paths["interim"] / "minutes_raw.parquet")
-    clean, removed, counts = clean_bars(raw, cfg)
+    events = load_events(cfg)
+    clean, removed, counts = clean_bars(raw, cfg, release_utc=events["release_utc"])
     clean.to_parquet(paths["interim"] / "minutes_clean.parquet", index=False)
     removed.to_parquet(paths["interim"] / "bad_prints.parquet", index=False)
     pd.Series(counts).rename("count").to_csv(paths["tables"] / "cleaning_counts.csv", index_label="step")

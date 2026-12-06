@@ -240,3 +240,13 @@ def test_hourly_counts_use_returns_that_belong_to_bar_start_hour():
     assert counts.loc[pd.Timestamp("2019-01-02 10:00", tz="UTC"), "n_returns"] == 0
     assert counts.loc[pd.Timestamp("2019-01-02 11:00", tz="UTC"), "n_returns"] == 2
     assert valid_returns(bars["ts_utc"], bars["close"]).notna().sum() == 2
+
+
+from volsize.data.clean import near_releases  # noqa: E402
+
+
+def test_release_window_covers_two_minutes_before_to_ten_after():
+    release = pd.Series(pd.to_datetime(["2024-01-05 13:30"], utc=True))
+    ts = pd.Series(pd.to_datetime(["2024-01-05 13:27", "2024-01-05 13:28", "2024-01-05 13:30",
+                                   "2024-01-05 13:40", "2024-01-05 13:41"], utc=True))
+    assert near_releases(ts, release, 2, 10).tolist() == [False, True, True, True, False]
