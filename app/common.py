@@ -75,6 +75,10 @@ section[data-testid="stSidebar"] > div:not([data-testid]) {border: none !importa
 [data-testid="stSidebar"] .side-note {font-size: .8rem; line-height: 1.45; color: rgba(232,230,225,.5);
                                       border-top: 1px solid rgba(255,255,255,.08); padding-top: .8rem;
                                       margin-top: .6rem;}
+@media (min-width: 641px) {
+  /* laptop: the sidebar card runs the full height of the window */
+  [data-testid="stSidebarContent"] {height: calc(100vh - 1.5rem) !important;}
+}
 @media (max-width: 640px) {
   .block-container {padding: 3.6rem .85rem 2.5rem;}
   .page-head {margin-bottom: .8rem;}
