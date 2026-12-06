@@ -1,0 +1,25 @@
+candidate,kind,clock_state,n,share_as_expected,most_common_time_ny
+A_fixed_utc_minus5,daily_break_start,US summer / UK summer,722,0.035,18:00
+A_fixed_utc_minus5,daily_break_start,US summer / UK winter,84,0.833,17:00
+A_fixed_utc_minus5,daily_break_start,US winter / UK winter,410,0.966,17:00
+A_fixed_utc_minus5,week_open,US summer / UK summer,183,0.0,19:00
+A_fixed_utc_minus5,week_open,US summer / UK winter,21,0.952,18:00
+A_fixed_utc_minus5,week_open,US winter / UK winter,112,0.973,18:00
+B_london_minus5,daily_break_start,US summer / UK summer,718,0.879,17:00
+B_london_minus5,daily_break_start,US summer / UK winter,84,0.833,17:00
+B_london_minus5,daily_break_start,US winter / UK winter,410,0.966,17:00
+B_london_minus5,week_open,US summer / UK summer,183,0.918,18:00
+B_london_minus5,week_open,US summer / UK winter,21,0.952,18:00
+B_london_minus5,week_open,US winter / UK winter,112,0.973,18:00
+C_new_york_local,daily_break_start,US summer / UK summer,718,0.879,17:00
+C_new_york_local,daily_break_start,US summer / UK winter,82,0.0,16:00
+C_new_york_local,daily_break_start,US winter / UK winter,410,0.966,17:00
+C_new_york_local,week_open,US summer / UK summer,183,0.918,18:00
+C_new_york_local,week_open,US summer / UK winter,21,0.0,17:00
+C_new_york_local,week_open,US winter / UK winter,112,0.973,18:00
+A_fixed_utc_minus5,daily_break_start,all,1216,0.404,18:00
+A_fixed_utc_minus5,week_open,all,316,0.408,19:00
+B_london_minus5,daily_break_start,all,1212,0.905,17:00
+B_london_minus5,week_open,all,316,0.94,18:00
+C_new_york_local,daily_break_start,all,1210,0.849,17:00
+C_new_york_local,week_open,all,316,0.877,18:00

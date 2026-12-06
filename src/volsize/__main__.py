@@ -5,6 +5,7 @@ whole pipeline is visible, but they stop with a clear message until their phase 
 """
 
 import argparse
+import importlib
 import importlib.metadata
 import logging
 import os
@@ -21,9 +22,16 @@ LIBRARIES = [
     "pyarrow", "pyyaml", "matplotlib", "streamlit", "pytest",
 ]
 
+# command name -> module whose run(cfg) does the work
+BUILT_COMMANDS = {
+    "load": "volsize.data.load_histdata",
+    "calendar": "volsize.data.calendar",
+    "clock-check": "volsize.data.clock",   # extra step, not in the brief's list (brief 4.2; see DECISIONS.md)
+}
+
 # command name -> phase that builds it (brief section 10)
 LATER_COMMANDS = {
-    "load": 1, "clean": 1, "calendar": 1, "features": 2, "baselines": 3, "tune": 4,
+    "clean": 1, "features": 2, "baselines": 3, "tune": 4,
     "final-test": 5, "simulate": 5, "build-app-data": 6, "report": 7,
 }
 
@@ -95,6 +103,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m volsize", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("setup-check", help="report Python, library versions and raw data files found")
+    for name, module in BUILT_COMMANDS.items():
+        sub.add_parser(name, help=f"run {module}")
     for name, phase in LATER_COMMANDS.items():
         p = sub.add_parser(name, help=f"(built in phase {phase})")
         if name == "final-test":
@@ -106,6 +116,9 @@ def main(argv=None):
 
     if args.command == "setup-check":
         return setup_check(cfg)
+    if args.command in BUILT_COMMANDS:
+        module = importlib.import_module(BUILT_COMMANDS[args.command])
+        return module.run(cfg)
     print(f"'{args.command}' is not built yet (phase {LATER_COMMANDS[args.command]}).")
     return 2
 
