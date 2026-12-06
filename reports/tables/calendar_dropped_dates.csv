@@ -1,0 +1,9 @@
+event_type,fred_date,reason,fred_source
+NFP,2020-05-11,"listed by FRED, not a release on the BLS archive page bls_empsit_archive.htm",https://fred.stlouisfed.org/releases/calendar?rid=50
+NFP,2024-01-10,"listed by FRED, not a release on the BLS archive page bls_empsit_archive.htm",https://fred.stlouisfed.org/releases/calendar?rid=50
+CPI,2019-02-11,"listed by FRED, not a release on the BLS archive page bls_cpi_archive.htm",https://fred.stlouisfed.org/releases/calendar?rid=10
+CPI,2020-02-11,"listed by FRED, not a release on the BLS archive page bls_cpi_archive.htm",https://fred.stlouisfed.org/releases/calendar?rid=10
+CPI,2021-02-08,"listed by FRED, not a release on the BLS archive page bls_cpi_archive.htm",https://fred.stlouisfed.org/releases/calendar?rid=10
+CPI,2022-02-08,"listed by FRED, not a release on the BLS archive page bls_cpi_archive.htm",https://fred.stlouisfed.org/releases/calendar?rid=10
+CPI,2023-02-10,"listed by FRED, not a release on the BLS archive page bls_cpi_archive.htm",https://fred.stlouisfed.org/releases/calendar?rid=10
+CPI,2024-02-09,"listed by FRED, not a release on the BLS archive page bls_cpi_archive.htm",https://fred.stlouisfed.org/releases/calendar?rid=10

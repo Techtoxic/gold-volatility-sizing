@@ -7,7 +7,7 @@ specification: [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md).
 > Educational tool. It does not predict direction and does not make trading profitable. Most retail CFD accounts
 > lose money.
 
-**Status:** Phase 0 (setup) done. See [docs/progress/](docs/progress/).
+**Status:** Phase 1 (data) built, at the checkpoint. See [docs/progress/](docs/progress/).
 
 ## Install (Windows, macOS or Linux)
 
@@ -28,8 +28,17 @@ py -V:3.11 -m venv .venv
 Raw data is not in git. Put the HistData XAUUSD M1 ASCII yearly zips (2019-2024) in `data/raw/histdata/`
 without unpacking or renaming them. `setup-check` lists which years it finds.
 
+Calendar sources:
+- FRED API key in the environment variable `FRED_API_KEY` (free key from fred.stlouisfed.org). On Windows, set it
+  once in PowerShell without it entering your history, then restart your terminal:
+  `[Environment]::SetEnvironmentVariable("FRED_API_KEY", (Read-Host "Paste your FRED API key"), "User")`
+- BLS blocks scripts, so save these two pages by hand ("Webpage, HTML only") into `data/raw/calendar/`:
+  https://www.bls.gov/bls/news-release/empsit.htm as `bls_empsit_archive.htm` and
+  https://www.bls.gov/bls/news-release/cpi.htm as `bls_cpi_archive.htm`.
+- The Federal Reserve FOMC pages are downloaded by the `calendar` command.
+
 ## Pipeline
 
 Every step runs as `python -m volsize <command>`:
-`setup-check`, `load`, `clean`, `calendar`, `features`, `baselines`, `tune`, `final-test`, `simulate`,
+`setup-check`, `load`, `calendar`, `clock-check`, `clean`, `features`, `baselines`, `tune`, `final-test`, `simulate`,
 `build-app-data`, `report`. Commands of later phases say "not built yet" until their phase is done.

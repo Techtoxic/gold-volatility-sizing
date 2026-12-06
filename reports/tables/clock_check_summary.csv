@@ -1,13 +1,13 @@
 candidate,clock_state,days,share_at_0830,share_at_0831,share_0_to_5,share_at_minus60,share_at_plus60,days_no_data
-A_fixed_utc_minus5,US summer / UK summer,80,0.0,0.0,0.0,0.0,0.6,3
+A_fixed_utc_minus5,US summer / UK summer,81,0.0,0.0,0.0,0.0,0.593,3
 A_fixed_utc_minus5,US summer / UK winter,9,0.444,0.0,0.667,0.0,0.0,0
-A_fixed_utc_minus5,US winter / UK winter,44,0.523,0.045,0.705,0.0,0.023,0
-B_london_minus5,US summer / UK summer,80,0.525,0.05,0.688,0.0,0.012,3
+A_fixed_utc_minus5,US winter / UK winter,51,0.51,0.059,0.706,0.0,0.039,0
+B_london_minus5,US summer / UK summer,81,0.519,0.049,0.691,0.0,0.012,3
 B_london_minus5,US summer / UK winter,9,0.444,0.0,0.667,0.0,0.0,0
-B_london_minus5,US winter / UK winter,44,0.523,0.045,0.705,0.0,0.023,0
-C_new_york_local,US summer / UK summer,80,0.525,0.05,0.688,0.0,0.012,3
+B_london_minus5,US winter / UK winter,51,0.51,0.059,0.706,0.0,0.039,0
+C_new_york_local,US summer / UK summer,81,0.519,0.049,0.691,0.0,0.012,3
 C_new_york_local,US summer / UK winter,9,0.0,0.0,0.111,0.0,0.0,0
-C_new_york_local,US winter / UK winter,44,0.523,0.045,0.705,0.0,0.023,0
-A_fixed_utc_minus5,all,133,0.203,0.015,0.278,0.0,0.368,3
-B_london_minus5,all,133,0.519,0.045,0.692,0.0,0.015,3
-C_new_york_local,all,133,0.489,0.045,0.654,0.0,0.015,3
+C_new_york_local,US winter / UK winter,51,0.51,0.059,0.706,0.0,0.039,0
+A_fixed_utc_minus5,all,141,0.213,0.021,0.298,0.0,0.355,3
+B_london_minus5,all,141,0.511,0.05,0.695,0.0,0.021,3
+C_new_york_local,all,141,0.482,0.05,0.66,0.0,0.021,3

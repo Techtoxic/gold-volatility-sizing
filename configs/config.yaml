@@ -25,6 +25,9 @@ split:
   test_start: "2024-01-01"
   test_end: "2024-12-31"
 
+# Clock rule chosen in Phase 1 (brief 4.2, approved by the lead 2026-12-06): HistData time + 5 h = London local time.
+clock_rule: B_london_minus5
+
 # Known HistData holes (brief 4.3): 2023 validation results are reported with and without these months.
 holes_2023_months: ["2023-02", "2023-03", "2023-04", "2023-05", "2023-06", "2023-07"]
 

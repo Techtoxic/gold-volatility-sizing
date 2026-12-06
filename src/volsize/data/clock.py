@@ -120,7 +120,7 @@ def session_timetable(bars, candidate):
     frame = pd.DataFrame({"ny": ny}).dropna().sort_values("ny").reset_index(drop=True)
     frame["gap_after"] = frame["ny"].shift(-1) - frame["ny"]
     hour = frame["ny"].dt.hour
-    afternoon = frame[(hour >= 15) & (hour < 19) & frame["ny"].dt.dayofweek.isin([0, 1, 2, 3])]
+    afternoon = frame[(hour >= 15) & (hour < 19) & frame["ny"].dt.day_of_week.isin([0, 1, 2, 3])]
     afternoon = afternoon[afternoon["gap_after"] > pd.Timedelta(minutes=1)]
     longest = afternoon.loc[afternoon.groupby(afternoon["ny"].dt.date)["gap_after"].idxmax()]
     breaks = pd.DataFrame({
@@ -247,3 +247,22 @@ def run(cfg):
     plot(detail, paths["figures"] / "clock_check.png")
     log.info("clock check written: %d release-day rows, %d unconfirmed dates", len(detail) // 3, len(unconfirmed))
     return 0
+
+
+def scheduled_hours(start_utc, end_utc):
+    """UTC hour starts in [start_utc, end_utc) when gold is scheduled to trade (lead decision 2).
+
+    Scheduled = Sunday 18:00 to Friday 17:00 New York time, minus the daily 17:00-18:00 New York break. New York's
+    offset from UTC is a whole number of hours, so New York hours line up with UTC hours. Holidays and early closes
+    are NOT removed: they count as missing hours.
+    """
+    hours = pd.date_range(start_utc, end_utc, freq="h", inclusive="left", tz="UTC")
+    ny = hours.tz_convert(NEW_YORK)
+    day, hour = ny.day_of_week, ny.hour  # Monday = 0 ... Sunday = 6
+    closed = (
+        (day == 5)                       # Saturday
+        | ((day == 4) & (hour >= 17))    # Friday from 17:00
+        | ((day == 6) & (hour < 18))     # Sunday before 18:00
+        | (hour == 17)                   # daily break
+    )
+    return hours[~closed]

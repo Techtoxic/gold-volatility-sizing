@@ -2,7 +2,10 @@
 
 What: writes data/processed/us_events.csv with columns event_type, release_et, release_utc, source_url.
 - NFP (BLS Employment Situation, 08:30 New York) and CPI (BLS Consumer Price Index, 08:30 New York): dates from the
-  FRED API "release dates" (release ids 50 and 10; names checked against FRED's /fred/release endpoint).
+  FRED API "release dates" (release ids 50 and 10; names checked against FRED's /fred/release endpoint), kept only
+  if BLS's own release archive lists a release that day. FRED also lists data corrections and seasonal-factor
+  revisions, which are not releases; those are dropped and written to reports/tables/calendar_dropped_dates.csv.
+  BLS blocks scripts, so the lead saves the two archive pages by hand (see BLS_ARCHIVES).
 - FOMC (statement after a scheduled meeting, 14:00 New York): dates from the Federal Reserve's calendar pages.
   Unscheduled meetings, cancelled meetings and notation votes are labelled in brackets on those pages and are
   excluded, because a trader could not have known them in advance.
@@ -33,6 +36,11 @@ NEW_YORK = ZoneInfo("America/New_York")
 FRED_RELEASES = {"NFP": 50, "CPI": 10}  # FRED release ids: 50 = Employment Situation, 10 = Consumer Price Index
 FRED_DATES_URL = "https://api.stlouisfed.org/fred/release/dates"
 FRED_PUBLIC_URL = "https://fred.stlouisfed.org/releases/calendar?rid={rid}"
+
+# BLS archive pages saved by hand into data/raw/calendar/ (BLS blocks scripts).
+# Source pages: https://www.bls.gov/bls/news-release/empsit.htm and .../cpi.htm
+BLS_ARCHIVES = {"NFP": ("bls_empsit_archive.htm", "empsit"), "CPI": ("bls_cpi_archive.htm", "cpi")}
+BLS_RELEASE_URL = "https://www.bls.gov/news.release/archives/{prefix}_{mmddyyyy}.htm"
 
 FED_BASE = "https://www.federalreserve.gov/monetarypolicy/"
 FED_CURRENT_PAGE = "fomccalendars.htm"           # covers 2021 onward (checked 2026-12-06)
@@ -76,6 +84,25 @@ def fred_dates(fred_json, years):
     """Pick the release dates that fall in `years` from a FRED release/dates JSON reply."""
     days = [date.fromisoformat(d["date"]) for d in fred_json["release_dates"]]
     return sorted(d for d in days if d.year in years)
+
+
+def bls_release_dates(html, prefix):
+    """Release dates listed on a BLS archive page. Each release links to e.g. archives/empsit_01102025.htm,
+    where 01102025 is the release date (MMDDYYYY)."""
+    stamps = re.findall(rf"news\.release/archives/{prefix}_(\d{{8}})\.htm", html)
+    return sorted({date(int(s[4:]), int(s[:2]), int(s[2:4])) for s in stamps})
+
+
+def confirm_with_bls(fred_days, bls_days, years):
+    """Split FRED dates into (confirmed, dropped). Raise if BLS lists a release in `years` that FRED lacks,
+    because then the calendar would be incomplete."""
+    bls_in_years = {d for d in bls_days if d.year in years}
+    missing = sorted(bls_in_years - set(fred_days))
+    if missing:
+        raise ValueError(f"BLS lists releases that FRED does not: {missing}")
+    confirmed = [d for d in fred_days if d in bls_in_years]
+    dropped = [d for d in fred_days if d not in bls_in_years]
+    return confirmed, dropped
 
 
 # ---------- FOMC from the Federal Reserve pages ----------
@@ -127,7 +154,9 @@ def _scheduled_dates(year, month_day_pairs):
 # ---------- putting it together ----------
 
 def make_events(event_type, days, time_et, source_url):
-    """Build event rows: New York local release time and its UTC equivalent."""
+    """Build event rows: New York local release time and its UTC equivalent.
+
+    `source_url` is either one URL for all rows or a function date -> URL."""
     hour, minute = (int(x) for x in time_et.split(":"))
     rows = []
     for d in days:
@@ -136,7 +165,7 @@ def make_events(event_type, days, time_et, source_url):
             "event_type": event_type,
             "release_et": local.isoformat(),
             "release_utc": pd.Timestamp(local).tz_convert("UTC").isoformat(),
-            "source_url": source_url,
+            "source_url": source_url(d) if callable(source_url) else source_url,
         })
     return rows
 
@@ -153,12 +182,26 @@ def run(cfg):
     api_key = os.environ.get(cfg["events"]["fred_api_key_env"])
     if not api_key:
         raise SystemExit(f"Set the {cfg['events']['fred_api_key_env']} environment variable (see README).")
+    dropped_rows = []
     for event_type, release_id in FRED_RELEASES.items():
         reply = fetch_fred_release_dates(release_id, api_key)
         (raw_dir / f"fred_release_dates_{release_id}.json").write_text(json.dumps(reply, indent=1), encoding="utf-8")
-        days = fred_dates(reply, years)
-        log.info("%s: %d release dates in %s-%s", event_type, len(days), min(years), max(years))
-        rows += make_events(event_type, days, times[event_type], FRED_PUBLIC_URL.format(rid=release_id))
+        fred_days = fred_dates(reply, years)
+        page, prefix = BLS_ARCHIVES[event_type]
+        if not (raw_dir / page).exists():
+            raise SystemExit(f"Missing {raw_dir / page}: save the BLS archive page there by hand (see README).")
+        bls_days = bls_release_dates((raw_dir / page).read_text(encoding="utf-8", errors="replace"), prefix)
+        days, dropped = confirm_with_bls(fred_days, bls_days, years)
+        log.info("%s: %d FRED dates, %d confirmed by BLS, %d dropped", event_type, len(fred_days), len(days),
+                 len(dropped))
+        dropped_rows += [{"event_type": event_type, "fred_date": d.isoformat(),
+                          "reason": "listed by FRED, not a release on the BLS archive page " + page,
+                          "fred_source": FRED_PUBLIC_URL.format(rid=release_id)} for d in dropped]
+        url = lambda d, prefix=prefix: BLS_RELEASE_URL.format(prefix=prefix, mmddyyyy=d.strftime("%m%d%Y"))
+        rows += make_events(event_type, days, times[event_type], url)
+    paths["tables"].mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(dropped_rows, columns=["event_type", "fred_date", "reason", "fred_source"]).to_csv(
+        paths["tables"] / "calendar_dropped_dates.csv", index=False)
 
     pages = {FED_CURRENT_PAGE: None}
     pages.update({FED_HISTORICAL_PAGE.format(year=y): y for y in (2019, 2020)})

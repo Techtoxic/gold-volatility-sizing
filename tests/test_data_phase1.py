@@ -149,3 +149,94 @@ def test_minute_returns_need_a_one_minute_gap_and_drop_exact_duplicates():
     assert np.isnan(out["abs_ret"].iloc[0])                 # no previous bar
     assert out["abs_ret"].iloc[1] == pytest.approx(np.log(101 / 100))
     assert np.isnan(out["abs_ret"].iloc[2])                 # 10:01 -> 10:03 is a two-minute gap
+
+
+# ---------- calendar: BLS confirmation ----------
+
+from volsize.data.calendar import bls_release_dates, confirm_with_bls  # noqa: E402
+
+
+def test_bls_release_dates_reads_dates_from_links():
+    html = ('<a href="https://www.bls.gov/news.release/archives/empsit_01042019.htm">December 2018</a>'
+            '<a href="https://www.bls.gov/news.release/archives/empsit_01042019.pdf">PDF</a>'
+            '<a href="https://www.bls.gov/news.release/archives/empsit_02012019.htm">January 2019</a>')
+    assert bls_release_dates(html, "empsit") == [date(2019, 1, 4), date(2019, 2, 1)]
+
+
+def test_confirm_with_bls_drops_fred_extras_and_refuses_gaps():
+    fred = [date(2019, 2, 11), date(2019, 2, 13)]
+    confirmed, dropped = confirm_with_bls(fred, [date(2019, 2, 13)], {2019})
+    assert confirmed == [date(2019, 2, 13)] and dropped == [date(2019, 2, 11)]
+    with pytest.raises(ValueError):
+        confirm_with_bls([date(2019, 2, 13)], [date(2019, 2, 13), date(2019, 3, 12)], {2019})
+
+
+# ---------- scheduled hours ----------
+
+from volsize.data.clock import scheduled_hours  # noqa: E402
+
+
+def test_scheduled_hours_follow_new_york_timetable():
+    # Week of 2024-01-07 (US winter, New York = UTC-5): opens Sunday 18:00 NY = 23:00 UTC.
+    hours = scheduled_hours("2024-01-07 00:00", "2024-01-13 00:00")
+    assert hours[0] == pd.Timestamp("2024-01-07 23:00", tz="UTC")
+    assert pd.Timestamp("2024-01-08 22:00", tz="UTC") not in hours      # 17:00 NY daily break
+    assert pd.Timestamp("2024-01-08 21:00", tz="UTC") in hours          # 16:00 NY
+    assert hours[-1] == pd.Timestamp("2024-01-12 21:00", tz="UTC")      # Friday 16:00 NY is the last hour
+    assert len(hours) == 5 * 23                                         # 23 hours a day, 5 sessions
+
+
+def test_scheduled_hours_shift_with_us_daylight_saving():
+    # 2024-07-07: New York = UTC-4, so Sunday 18:00 NY = 22:00 UTC and the break is 21:00 UTC.
+    hours = scheduled_hours("2024-07-07 00:00", "2024-07-09 00:00")
+    assert hours[0] == pd.Timestamp("2024-07-07 22:00", tz="UTC")
+    assert pd.Timestamp("2024-07-08 21:00", tz="UTC") not in hours
+
+
+# ---------- cleaning ----------
+
+from volsize.data.clean import find_bad_prints, valid_returns  # noqa: E402
+from volsize.data.coverage import hourly_counts  # noqa: E402
+
+
+def _minute_bars(closes, start="2019-01-02 10:00"):
+    ts = pd.date_range(start, periods=len(closes), freq="min", tz="UTC")
+    return pd.DataFrame({"ts_utc": ts, "close": np.asarray(closes, dtype=float)})
+
+
+def _quiet_path(n, seed=0):
+    rng = np.random.default_rng(seed)
+    return 1000 * np.exp(np.cumsum(rng.choice([-1e-4, 1e-4], size=n)))
+
+
+def test_bad_print_spike_that_reverses_is_removed():
+    closes = _quiet_path(70)
+    closes[65] = closes[64] * 1.01      # +1% spike (about 100x the usual move); bar 66 is back near the old level
+    flags = find_bad_prints(_minute_bars(closes))
+    assert flags.tolist() == [i == 65 for i in range(70)]
+
+
+def test_jump_that_does_not_reverse_is_kept():
+    closes = _quiet_path(70)
+    closes[65:] = closes[65:] * 1.01    # a genuine level shift: no reversal
+    assert not find_bad_prints(_minute_bars(closes)).any()
+
+
+def test_last_bar_of_an_hour_is_judged_with_its_own_hour_only():
+    closes = _quiet_path(70)            # starts 10:00, so bar 59 is 10:59 and bar 60 is 11:00
+    closes[59] = closes[58] * 1.01      # spike in the hour's last minute, reversed at 11:00
+    assert not find_bad_prints(_minute_bars(closes)).any()
+
+
+def test_need_sixty_previous_valid_returns():
+    closes = _quiet_path(30)
+    closes[20] = closes[19] * 1.01
+    assert not find_bad_prints(_minute_bars(closes)).any()
+
+
+def test_hourly_counts_use_returns_that_belong_to_bar_start_hour():
+    bars = _minute_bars([100, 101, 102], start="2019-01-02 10:59")   # 10:59, 11:00, 11:01
+    counts = hourly_counts(bars)
+    assert counts.loc[pd.Timestamp("2019-01-02 10:00", tz="UTC"), "n_returns"] == 0
+    assert counts.loc[pd.Timestamp("2019-01-02 11:00", tz="UTC"), "n_returns"] == 2
+    assert valid_returns(bars["ts_utc"], bars["close"]).notna().sum() == 2
