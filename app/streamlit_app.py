@@ -7,7 +7,10 @@ that `python -m volsize --config configs/config_ext.yaml live` writes; only work
 
 import streamlit as st
 
-st.set_page_config(page_title="Gold volatility and lot size", layout="wide")
+from common import style
+
+st.set_page_config(page_title="Gold volatility and lot size", layout="wide", page_icon=":material/monitoring:")
+style()
 page = st.navigation([st.Page("tests_page.py", title="About the tests", default=True),
                       st.Page("replay_page.py", title="Replay a past hour"),
                       st.Page("live_app.py", title="Live")])

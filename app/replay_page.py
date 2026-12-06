@@ -4,17 +4,13 @@ Reads only app/data/ (precomputed by `python -m volsize --config configs/config_
 No model is trained or run here.
 """
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
-from common import (DATA, MODEL_NOTE, NY, PERIOD_TEXT, both_clocks, disclaimer, events_next_24h, load_events,
-                    trade_settings)
-from volsize.sizing import lot_decision
+from common import (COLOURS, DATA, MODEL_NOTE, NY, PERIOD_TEXT, both_clocks, decision_card, disclaimer, hero,
+                    load_events, show_events, trade_settings)
 
-st.title("Replay a past hour")
-st.markdown("Pick any trading hour from the two tests and see the lot size each method would have chosen, and "
-            "what the price then did. The forecasts were made before each hour, by models frozen in advance.")
-disclaimer()
 s = trade_settings()
 
 
@@ -28,65 +24,86 @@ def load_hours():
 hours = load_hours()
 events = load_events()
 
-c1, c2, c3 = st.columns([2, 2, 2])
-period = c1.radio("Test period", list(hours["period"].unique()), horizontal=True)
-d = hours[hours["period"] == period].reset_index(drop=True)
-days = sorted(d["target_ny"].dt.date.unique())
-first_news = d.loc[d["is_news"], "target_ny"].dt.date
-day = c2.date_input("Day (New York)", value=first_news.iloc[0] if len(first_news) else days[0],
-                    min_value=days[0], max_value=days[-1])
-on_day = d[d["target_ny"].dt.date == day]
-if on_day.empty:
-    st.info("No scored hour on this day (weekend, holiday, or a missing hour). Pick another day.")
-    st.stop()
-labels = [f"{t:%H:%M}" + ("  (news)" if n else "") for t, n in zip(on_day["target_ny"], on_day["is_news"])]
-default = int(on_day["is_news"].to_numpy().argmax()) if on_day["is_news"].any() else 0
-pick = c3.selectbox("Hour (New York start time)", range(len(on_day)), index=default, format_func=lambda i: labels[i])
+with st.container(border=True):
+    c1, c2, c3 = st.columns([2, 2, 2])
+    period = c1.radio("Test period", list(hours["period"].unique()), horizontal=True)
+    d = hours[hours["period"] == period].reset_index(drop=True)
+    days = sorted(d["target_ny"].dt.date.unique())
+    first_news = d.loc[d["is_news"], "target_ny"].dt.date
+    day = c2.date_input("Day (New York)", value=first_news.iloc[0] if len(first_news) else days[0],
+                        min_value=days[0], max_value=days[-1])
+    on_day = d[d["target_ny"].dt.date == day]
+    if on_day.empty:
+        st.info("No scored hour on this day (weekend, holiday, or a missing hour). Pick another day.")
+        st.stop()
+    labels = [f"{t:%H:%M}" + ("  · news" if n else "") for t, n in zip(on_day["target_ny"], on_day["is_news"])]
+    default = int(on_day["is_news"].to_numpy().argmax()) if on_day["is_news"].any() else 0
+    pick = c3.selectbox("Hour (New York start time)", range(len(on_day)), index=default,
+                        format_func=lambda i: labels[i])
 row = on_day.iloc[pick]
-
-st.info(PERIOD_TEXT[period])
-news = " **Scheduled US release in this hour.**" if row["is_news"] else ""
-st.markdown(f"#### {both_clocks(row['target_hour'])}")
-st.caption(f"Forecast made at the end of the previous hour, at price ${row['price']:,.2f}.{news}")
-st.caption(MODEL_NOTE)
-override = st.number_input("Or type your own forecast move F in dollars (0 = use the models)", min_value=0.0,
-                           value=0.0, step=1.0)
-
-risk = s["risk_pct"] / 100
-args = dict(k=s["k"], contract_oz=s["contract"], lot_step=s["lot_step"], min_lot=s["min_lot"])
-arms = [("HAR-X", "sizes the lots", row["F_harx"]), ("LightGBM", "shown beside", row["F_lgbm"]),
-        ("Fixed lot", "previous year's average move", row["F_fixed"])]
-if override > 0:
-    arms = [("Your forecast", "typed above", override)]
-
 move = row["price_next"] - row["price"]
-cols = st.columns(len(arms))
-for col, (name, role, f) in zip(cols, arms):
-    dec = lot_decision(s["balance"], risk, f, **args)
-    with col, st.container(border=True):
-        st.markdown(f"**{name}**")
-        st.caption(role)
-        st.metric("Forecast move F", f"${f:,.2f}")
-        st.metric("Stop (k x F)", f"${dec['stop_usd']:,.2f}")
-        st.metric("Lots", "skip" if dec["skip"] else f"{dec['lots']:.2f}")
-        st.metric("Risk taken", "-" if dec["skip"] else f"{dec['risk_pct_after_rounding']:.2f}%")
-        (st.error if dec["skip"] else st.success)(dec["message"])
+
+pills = [(period, "gold"), (f"price ${row['price']:,.2f} at the forecast", "muted")]
+if row["is_news"]:
+    pills.insert(1, ("Scheduled US release this hour", "news"))
+hero("Replay a past hour", both_clocks(row["target_hour"]),
+     "The forecast was made at the end of the previous hour by a model frozen in advance. See the lot each method "
+     "would have chosen, then what the price did.", pills)
+disclaimer()
+
+with st.expander("Try your own forecast"):
+    override = st.number_input("Your own forecast move F in dollars (0 = use the models)", min_value=0.0,
+                               value=0.0, step=1.0)
+
+arms = [("harx", "HAR-X", "sizes the lots", row["F_harx"]), ("lgbm", "LightGBM", "shown beside", row["F_lgbm"]),
+        ("fixed", "Fixed lot", "previous year's average", row["F_fixed"])]
+if override > 0:
+    arms = [("own", "Your forecast", "typed above", override)]
+
+st.subheader("The lot each method chose")
+for col, (key, name, role, f) in zip(st.columns(len(arms)), arms):
+    with col:
+        dec, card = decision_card(key, name, role, f, s)
         if not dec["skip"]:
             loss = dec["lots"] * s["contract"] * abs(move) / s["balance"] * 100
-            st.caption(f"On the wrong side this lot would have lost **{loss:.2f}%** of the balance.")
+            card.caption(f"On the wrong side: **{loss:.2f}%** of the balance lost.")
 
-st.caption(f"What happened: the price moved {'+' if move >= 0 else '-'}${abs(move):,.2f} over the hour "
-           f"(close to close; no stop). Lots are rounded down to the lot step; \"risk taken\" is after rounding.")
+realised = row["realised_move_usd"]
+a, b, c = st.columns(3)
+a.metric("Price change over the hour", f"{'+' if move >= 0 else '-'}${abs(move):,.2f}",
+         help="Close to close, no stop.")
+b.metric("Realised volatility of the hour", f"${realised:,.2f}",
+         help="Square root of the sum of the hour's squared one-minute returns, times the price.")
+c.metric("HAR-X forecast was", f"${row['F_harx']:,.2f}",
+         delta=f"{(row['F_harx'] / realised - 1):+.0%} vs realised" if realised > 0 else None, delta_color="off")
+st.caption(MODEL_NOTE + " Lots are rounded down to the lot step; \"risk taken\" is after rounding.")
 
-st.subheader("Scheduled US events in the next 24 hours")
-st.write(events_next_24h(events, pd.Timestamp(row["decision_hour"]) + pd.Timedelta(hours=1)))
-
-st.subheader("Last 5 days: forecast against realised hourly volatility (dollars, New York time)")
-t = pd.Timestamp(row["target_hour"])
-window = d[(d["target_hour"] > t - pd.Timedelta(days=5)) & (d["target_hour"] <= t)].copy()
-window["New York time"] = window["target_ny"].dt.tz_localize(None)
-window = window.set_index("New York time")
-st.line_chart(window[["realised_move_usd", "F_harx", "F_lgbm"]].rename(columns={
-    "realised_move_usd": "realised", "F_harx": "HAR-X forecast", "F_lgbm": "LightGBM forecast"}))
-st.caption("Realised = realised volatility of the hour x price (one standard deviation, in dollars). The "
-           "evidence for the models comes from the full 2024 and 2025-26 tests, not from single hours.")
+left, right = st.columns([3, 1])
+with left:
+    st.subheader("Last 5 days: forecast against realised")
+    t = pd.Timestamp(row["target_hour"])
+    window = d[(d["target_hour"] > t - pd.Timedelta(days=5)) & (d["target_hour"] <= t)].copy()
+    window["time"] = window["target_ny"].dt.tz_localize(None)
+    long = window.melt(id_vars="time", value_vars=["realised_move_usd", "F_harx", "F_lgbm"], var_name="series",
+                       value_name="dollars").replace({"series": {"realised_move_usd": "realised",
+                                                                 "F_harx": "HAR-X", "F_lgbm": "LightGBM"}})
+    names = ["realised", "HAR-X", "LightGBM"]
+    lines = alt.Chart(long).mark_line(strokeWidth=2).encode(
+        x=alt.X("time:T", title="New York time", axis=alt.Axis(grid=False, format="%a %H:%M")),
+        y=alt.Y("dollars:Q", title="Hourly move ($)"),
+        color=alt.Color("series:N", scale=alt.Scale(domain=names, range=[COLOURS[n] for n in names]),
+                        legend=alt.Legend(orient="top", title=None)),
+        strokeOpacity=alt.condition(alt.datum.series == "realised", alt.value(0.45), alt.value(1.0)),
+        tooltip=[alt.Tooltip("time:T", format="%a %d %b %H:%M"), "series:N",
+                 alt.Tooltip("dollars:Q", format="$.2f")])
+    now_rule = alt.Chart(pd.DataFrame({"time": [window["time"].iloc[-1]]})).mark_rule(
+        color="#d4a72c", strokeDash=[4, 3]).encode(x="time:T")
+    st.altair_chart((lines + now_rule).properties(height=280).configure_view(stroke=None),
+                    use_container_width=True)
+    st.caption("Realised = the hour's realised volatility in dollars. The dashed line is the chosen hour. The "
+               "evidence for the models comes from the full tests, not from single hours.")
+with right:
+    st.subheader("Next 24 hours")
+    show_events(events, pd.Timestamp(row["decision_hour"]) + pd.Timedelta(hours=1))
+    st.write("")
+    st.info(PERIOD_TEXT[period])

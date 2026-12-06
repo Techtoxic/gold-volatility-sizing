@@ -1,0 +1,11 @@
+# App look (read by `streamlit run` locally and by Streamlit Community Cloud).
+[theme]
+base = "dark"
+primaryColor = "#d4a72c"
+backgroundColor = "#0f1115"
+secondaryBackgroundColor = "#181b22"
+textColor = "#e8e6e1"
+baseRadius = "medium"
+
+[client]
+toolbarMode = "minimal"
