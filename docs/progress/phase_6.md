@@ -1,7 +1,7 @@
 # Phase 6: the Streamlit app
 
 Status: the app runs locally and its acceptance checks pass. Deployment to Streamlit Community Cloud needs the
-lead's account. The 2025-26 LSTM stage is still running in the background (it does not affect the app).
+lead's account. The 2025-26 LSTM stage has finished.
 
 ## What was built
 
