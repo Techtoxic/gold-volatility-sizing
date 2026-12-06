@@ -13,3 +13,4 @@ pyyaml
 matplotlib
 streamlit
 pytest
+MetaTrader5==5.0.6231    # live mode only (Windows); read-only price feed

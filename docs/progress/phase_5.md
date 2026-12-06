@@ -26,6 +26,10 @@ Status: the final test ran once and finished. Results committed and pushed. Stop
 
 ## The run (`reports/final/LOCK.json`)
 
+- **Pre-declaration timing:** the 2025-26 extra test was declared before this run, not after. It was committed in
+  `dbbe1c4` at 13:35:38 UTC, six minutes before the run started (13:41:45 UTC) and before the results commit
+  `396375c` (14:22:26 UTC).
+
 - Run 1 started at 2026-12-06 13:41:45 UTC and finished at 14:22:13 UTC.
 - Git commit `da52eb6`, with no uncommitted changes.
 - `final.yaml` sha256 `303de0f6e5b2159e5f79757f8a7928457ce865f7d15c0bed174ca95f5757e773`.
@@ -118,6 +122,79 @@ Rounding (0.01-lot step, 0.01 minimum, sizes rounded down):
   fixed 11.0%.
 - On small accounts the lot step is coarse. In practice the model's main contribution there is saying "skip" on
   release hours.
+
+## Future-perturbation test on the final-test code path (after the run; no model changed)
+
+Command `python -m volsize final-test --perturbation-check`. Output: `reports/final/perturbation_check_2024.csv`.
+
+- **Setup:** 20 decision hours h in 2024, 5 in each of July, August, September and November (months drawn at
+  random, seed 7).
+- **Procedure:** for each h, the hourly table and features were rebuilt from the clean minute bars twice: once as
+  they are, and once with every price after the end of h replaced by noise. Hour h+1 was then forecast with HAR-X,
+  LightGBM and the LSTM exactly as `final-test` does (models built from final.yaml, trained on the rows before the
+  month).
+- **Result: 20 of 20 passed.**
+  - The forecast difference for h+1 is exactly 0 for all three models.
+  - The features of h are identical, and they match the rows the final test used.
+  - The LSTM's hourly sequence table up to h is identical.
+  - The target of h+1 changed every time, so the test can detect leakage.
+
+## Post-hoc description, no model changed
+
+Command `python -m volsize posthoc`. Files are in `reports/final/posthoc_*.csv`. Nothing below changes a model, a
+setting or a result above.
+
+**QLIKE gap, HAR-X minus LightGBM, by target month (2024; positive = LightGBM better):**
+
+| Month | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Gap | 0.0129 | 0.0158 | 0.0136 | 0.0264 | 0.0236 | 0.0205 | 0.0245 | 0.0082 | 0.0120 | 0.0105 | 0.0147 | 0.0281 |
+
+LightGBM is better than HAR-X in all 12 months, by 0.008 (August) to 0.028 (December). Each month has 2-3 news
+hours.
+
+**The same gap by New York hour of the target hour:**
+
+| NY hour | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Gap | 0.067 | -0.014 | 0.009 | 0.003 | -0.001 | 0.007 | 0.001 | 0.009 | 0.022 | 0.010 | 0.006 | 0.006 |
+
+| NY hour | 12 | 13 | 14 | 15 | 16 | 19 | 20 | 21 | 22 | 23 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gap | -0.008 | 0.013 | 0.013 | 0.006 | 0.026 | 0.041 | 0.043 | **0.137** | 0.002 | -0.009 |
+
+- The largest gains come in the Asian evening after the daily reopen: 19:00-21:00 NY, plus 00:00 NY. The 21:00 NY
+  hour alone contributes 0.137.
+- The 08:00 NY hour (24 of its 256 hours are news hours) gains 0.022.
+- HAR-X is slightly better at 01:00, 04:00, 12:00 and 23:00 NY.
+- Each hour has 236-256 target hours.
+
+**Calibration, mean realised variance / mean forecast variance** (1 = right on average; above 1 = forecasts too
+low):
+
+| Model | 2022-23 (validation) | 2024 (test) |
+|---|---|---|
+| Seasonal | 1.023 | 1.001 |
+| HAR | 0.964 | 0.988 |
+| HAR-X | 0.977 | 0.999 |
+| GARCH | 1.064 | 0.970 |
+| LightGBM | 1.019 | **1.055** |
+| LSTM | 1.020 | 1.037 |
+
+**Wrong-side breach rate on the 32 news hours of 2024** (from the sizing simulation, unrounded):
+
+| Arm | Breach rate | Largest loss if wrong | Mean loss if wrong |
+|---|---|---|---|
+| HAR | 37.5% (12 of 32) | 5.38% | 1.20% |
+| HAR-X | 18.8% (6 of 32) | 1.98% | 0.47% |
+| LightGBM | 15.6% (5 of 32) | 1.69% | 0.48% |
+
+## Limitations (to carry into the report)
+
+- **LightGBM's Duan correction uses the residuals on the early-stopping holdout.** That holdout also picked the
+  number of trees, so its residuals are optimistic (too small), and the correction comes out too small. This
+  probably explains why LightGBM's forecasts ran about 5% low in 2024 (ratio 1.055). The validation ratio was
+  smaller (1.019). The LSTM, smeared the same way, ran about 4% low (1.037).
 
 ## Open issues
 

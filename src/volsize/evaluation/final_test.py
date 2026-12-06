@@ -173,6 +173,78 @@ def write_outputs(out_dir, pred_path, frame, metrics, dm, verdict, counts, final
     (out_dir / "success_criterion_2024.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def perturbation_check_2024(cfg, n_months=4, per_month=5, seed=7):
+    """Future-perturbation test on the final-test code path (lead request, after the run; no model changed).
+
+    For decision hours h in 2024: rebuild the hourly table and features from clean minute bars, once as they are
+    and once with every price after the end of h replaced by noise, then forecast hour h+1 with HAR-X, LightGBM
+    and the LSTM exactly as the final test does (models from final.yaml, trained on rows whose target is before
+    the month). The forecast for h+1 must be identical; the target of h+1 must change (the test has teeth).
+    Training is not refitted on the perturbed data: its rows end before the month starts, so they lie before h;
+    for the LSTM the check also confirms that the sequence table up to h is identical in both versions.
+    """
+    from volsize.data.calendar import load_events
+    from volsize.evaluation.walkforward import month_start
+    from volsize.features.build import FEATURES, build_feature_table
+    from volsize.features.leakage import perturb_after
+    from volsize.models.lstm import sequence_table
+
+    final = load_final()
+    rows_all, hourly_all = load_rows(cfg, TEST_MONTHS)
+    bars = pd.read_parquet(cfg["paths"]["interim"] / "minutes_clean.parquet")
+    events = load_events(cfg)
+    rng = np.random.default_rng(seed)
+    months = sorted(rng.choice(TEST_MONTHS, size=n_months, replace=False))
+    target_month = rows_all["target_hour"].dt.strftime("%Y-%m")
+    results = []
+    for month in months:
+        start = month_start(month)
+        end = start + pd.offsets.MonthBegin(1)
+        train = rows_all[rows_all["target_hour"] < start].copy()
+        train.attrs["month_start"] = start
+        harx = HAR(with_news=True)
+        f_harx = harx.fit(train)
+        lgbm = LGBM.from_final(final)
+        f_lgbm = lgbm.fit(train)
+        lstm = LSTMModel.from_final(hourly_all, final)
+        f_lstm = lstm.fit(train)
+        candidates = rows_all.index[(target_month == month).to_numpy()][:-1]
+        picks = np.sort(rng.choice(candidates, size=per_month, replace=False))
+        window = bars[(bars["ts_utc"] >= start - pd.Timedelta(days=40)) & (bars["ts_utc"] < end + pd.Timedelta(days=2))]
+        hourly0, feats0, _ = build_feature_table(window, events, cfg)
+        for h in picks:
+            t_end = h + pd.Timedelta(hours=1)
+            hourly1, feats1, _ = build_feature_table(perturb_after(window, t_end, rng), events, cfg)
+            forecasts = []
+            for hourly_v, feats_v in ((hourly0, feats0), (hourly1, feats1)):
+                full_hourly = pd.concat([hourly_all[hourly_all.index < hourly_v.index.min()], hourly_v])
+                row = feats_v.loc[[h]]
+                lstm_v = LSTMModel.from_final(full_hourly, final)
+                forecasts.append({"harx": harx.predict(f_harx, row)["h"].iloc[0],
+                                  "lgbm": lgbm.predict(f_lgbm, row)["h"].iloc[0],
+                                  "lstm": lstm_v.predict(f_lstm, row)["h"].iloc[0],
+                                  "seq": sequence_table(full_hourly).loc[:h], "y": row["y"].iloc[0],
+                                  "features": row[FEATURES]})
+            a, b = forecasts
+            r = {"decision_hour_utc": h, "month": month,
+                 "features_identical": bool(a["features"].equals(b["features"])),
+                 "features_match_final_test_rows": bool(np.allclose(
+                     a["features"].to_numpy(dtype=float), rows_all.loc[[h], FEATURES].to_numpy(dtype=float))),
+                 "lstm_sequence_table_up_to_h_identical": bool(a["seq"].equals(b["seq"])),
+                 "target_h_plus_1_changed": bool(not np.isclose(a["y"], b["y"]))}
+            for m in ("harx", "lgbm", "lstm"):
+                r[f"{m}_forecast_diff"] = float(abs(a[m] - b[m]))
+            r["passed"] = bool(r["features_identical"] and r["lstm_sequence_table_up_to_h_identical"]
+                               and r["target_h_plus_1_changed"]
+                               and all(r[f"{m}_forecast_diff"] == 0.0 for m in ("harx", "lgbm", "lstm")))
+            results.append(r)
+            log.info("perturbation check %s: %s", h, r["passed"])
+    table = pd.DataFrame(results)
+    table.to_csv(FINAL_DIR / "perturbation_check_2024.csv", index=False)
+    log.info("perturbation check: %d of %d passed", int(table["passed"].sum()), len(table))
+    return 0
+
+
 def read_lock():
     return json.loads(LOCK_PATH.read_text(encoding="utf-8")) if LOCK_PATH.exists() else None
 
@@ -182,7 +254,9 @@ def write_lock(lock):
     LOCK_PATH.write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
 
 
-def run(cfg, confirm=False, rerun_reason=None, dry_run=False):
+def run(cfg, confirm=False, rerun_reason=None, dry_run=False, perturbation_check=False):
+    if perturbation_check:
+        return perturbation_check_2024(cfg)
     final = load_final()
     check_final_matches_config(cfg, final)
 

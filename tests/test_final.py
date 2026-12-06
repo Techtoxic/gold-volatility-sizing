@@ -68,3 +68,29 @@ def test_simulation_measures():
     assert r.loc[(2000, "all"), "skip_hours_below_min_lot"] == 4      # $20 / $30 stop = 0.67 oz < 1 oz
     assert r.loc[(20000, "all"), "skip_hours_below_min_lot"] == 0
     assert previous_month("2024-01") == "2023-12"
+
+
+def test_extra_period_locked_until_its_run(tmp_path):
+    from volsize.data.access import may_read_extra_period
+
+    lock = tmp_path / "LOCK.json"
+    assert may_read_extra_period("volsize.evaluation.extra_test", lock)
+    assert not may_read_extra_period("volsize.live", lock)
+    assert not may_read_extra_period("volsize.evaluation.tune", lock)
+    lock.write_text("{}")
+    assert may_read_extra_period("volsize.live", lock)
+    assert not may_read_extra_period("volsize.evaluation.tune", lock)
+
+
+def test_monthly_zips_are_read_in_order(tmp_path):
+    from volsize.data.load_histdata import zips_for_year
+
+    for m in (1, 2, 3):
+        (tmp_path / f"HISTDATA_COM_ASCII_XAUUSD_M1_2026{m:02d}.zip").write_bytes(b"")
+    (tmp_path / "HISTDATA_COM_ASCII_XAUUSD_M1_2025.zip").write_bytes(b"")
+    assert [p.name[-10:] for p in zips_for_year(tmp_path, 2026)] == ["202601.zip", "202602.zip", "202603.zip"]
+    assert [p.name for p in zips_for_year(tmp_path, 2025)] == ["HISTDATA_COM_ASCII_XAUUSD_M1_2025.zip"]
+    (tmp_path / "HISTDATA_COM_ASCII_XAUUSD_M1_202603.zip").unlink()
+    (tmp_path / "HISTDATA_COM_ASCII_XAUUSD_M1_202605.zip").write_bytes(b"")
+    with pytest.raises(FileNotFoundError):
+        zips_for_year(tmp_path, 2026)

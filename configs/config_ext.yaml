@@ -1,0 +1,124 @@
+# 2019-2026 pipeline for the pre-declared 2025-26 extra test (DECISIONS.md, 2026-12-06).
+# Same settings as config.yaml; only the years, the extra-test period and the output folders differ, so the
+# committed 2019-2024 outputs are never overwritten. Run any command as:
+#   python -m volsize --config configs/config_ext.yaml <command>
+# Project settings. Every script reads its paths, dates and thresholds from here, so nothing is hard-coded.
+# Paths are relative to the project root (the folder that holds this configs/ folder).
+
+paths:
+  raw_histdata: data/raw/histdata        # the lead puts the HistData yearly zip files here
+  raw_calendar: data/raw/calendar        # official event-date pages / CSVs
+  interim: data/interim/ext              # parsed minute bars (parquet), 2019-2026
+  processed: data/processed/ext          # hourly table with targets and features, 2019-2026
+  reports: reports
+  figures: reports/figures/ext
+  tables: reports/tables/ext
+  final: reports/final
+  extra: reports/extra
+  app_data: app/data
+  decisions: docs/DECISIONS.md
+
+instrument: XAUUSD
+years: [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+
+# Brief section 6.1. Dates are inclusive. The test year is locked until Phase 5 (brief 7.4).
+split:
+  train_start: "2019-01-01"
+  train_end: "2022-12-31"
+  validation_start: "2023-01-01"
+  validation_end: "2023-12-31"
+  test_start: "2024-01-01"
+  test_end: "2024-12-31"
+  extra_start: "2025-01-01"              # pre-declared extra test, locked until `extra-test` runs
+  extra_end: "2026-11-30"                # last complete HistData month (checked 2026-12-06)
+
+# Clock rule chosen in Phase 1 (brief 4.2, approved by the lead 2026-12-06): HistData time + 5 h = London local time.
+clock_rule: B_london_minus5
+
+# Known HistData holes (brief 4.3): 2023 validation results are reported with and without these months.
+holes_2023_months: ["2023-02", "2023-03", "2023-04", "2023-05", "2023-06", "2023-07"]
+
+# Brief section 5.1
+hours:
+  min_returns_per_hour: 45               # n_h >= 45, else the hour has no RV and is not "valid"
+  close_within_last_minutes: 5           # hourly close must come from the last 5 minutes of the hour
+# Bad prints (brief 5.1). Lead decision 2026-12-06: NO bad-print removal in the main pipeline (departure from the
+# brief; evidence in docs/DECISIONS.md). The rules stay defined for the diagnostic and for one pre-declared
+# sensitivity check on 2019-2023 baselines in Phase 3 (strict_sensitivity), never for Phase 4 or the final test.
+bad_print_rule: none                     # none | brief_8x | strict_sensitivity
+bad_prints:
+  lookback_bars: 60                      # median |return| of the previous 60 valid returns
+  release_exempt_before_min: 2           # bars from 2 min before to 10 min after a scheduled NFP/CPI/FOMC release
+  release_exempt_after_min: 10           # are never treated as bad prints
+  rules:
+    brief_8x:                            # the brief's rule: tested and rejected
+      spike_multiple: 8
+      reversal_share: 0.5
+      min_abs_return: 0.0
+    strict_sensitivity:                  # Phase 3 sensitivity check only
+      spike_multiple: 15
+      reversal_share: 0.8
+      min_abs_return: 0.0005             # never flag moves under 5 basis points
+
+# Brief section 5.2
+features:
+  day_window_hours: 24
+  day_min_valid: 18
+  week_window_hours: 120
+  week_min_valid: 90
+  hours_until_event_cap: 72
+
+events:
+  timezone: America/New_York
+  types:
+    NFP: "08:30"
+    CPI: "08:30"
+    FOMC: "14:00"
+  fred_api_key_env: FRED_API_KEY         # the key is read from this environment variable, never stored
+
+# Brief sections 6.2 - 6.3
+models:
+  seasonal:
+    lookback_trading_days: 20
+  har:
+    refit: monthly
+  garch:
+    refit: monthly
+    distribution: t
+    return_scale: 100
+  lgbm:
+    n_random_configs: 30
+    early_stopping_share: 0.2            # last 20% of each training window, in time order
+    search_space:
+      num_leaves: [7, 15, 31, 63]
+      learning_rate: [0.01, 0.03, 0.05, 0.1]
+      min_data_in_leaf: [20, 50, 100, 200, 500]
+      feature_fraction: [0.6, 0.8, 1.0]
+      bagging_fraction: [0.6, 0.8, 1.0]
+      lambda_l2: [0.0, 1.0, 10.0]
+  lstm:
+    sequence_hours: 48
+    hidden_size_options: [32, 64]
+    batch_size: 256
+    max_epochs: 50
+    patience: 5
+    early_stopping_share: 0.2
+    n_seeds: 3
+
+# Brief section 7
+evaluation:
+  dm_newey_west_lags: 24
+  alpha: 0.05
+
+# Brief section 8
+sizing:
+  risk_share: 0.01
+  stop_multiple_k: 2
+  contract_oz_per_lot: 100
+  lot_step: 0.01
+  min_lot: 0.01
+  coin_flip_seeds: 1000
+  small_account_usd: 2000
+  medium_account_usd: 20000
+
+seed: 42

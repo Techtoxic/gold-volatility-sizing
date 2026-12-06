@@ -34,16 +34,30 @@ def read_zip(path):
     return df
 
 
+def zips_for_year(raw_dir, year):
+    """One yearly zip (`..._M1_2025.zip`), or for the current year HistData's monthly zips (`..._M1_202601.zip`
+    ...), in month order. Raises if both kinds or none are present, or if a month is missing in between."""
+    yearly = sorted(raw_dir.glob(f"*XAUUSD_M1_{year}.zip"))
+    monthly = sorted(raw_dir.glob(f"*XAUUSD_M1_{year}[01][0-9].zip"))
+    if len(yearly) == 1 and not monthly:
+        return yearly
+    if monthly and not yearly:
+        months = [int(m.stem[-2:]) for m in monthly]
+        if months != list(range(1, len(months) + 1)):
+            raise FileNotFoundError(f"{year}: monthly zips must run from January without gaps, found {months}")
+        return monthly
+    raise FileNotFoundError(f"Expected one yearly zip or monthly zips for {year} in {raw_dir}, "
+                            f"found {[m.name for m in yearly + monthly]}")
+
+
 def load_all(raw_dir, years):
     """Read every year's zip and stack them in year order. Raises if a year is missing."""
     frames = []
     for year in years:
-        matches = sorted(raw_dir.glob(f"*XAUUSD_M1*{year}*.zip"))
-        if len(matches) != 1:
-            raise FileNotFoundError(f"Expected one zip for {year} in {raw_dir}, found {[m.name for m in matches]}")
-        df = read_zip(matches[0])
-        log.info("%s: %d rows", matches[0].name, len(df))
-        frames.append(df)
+        for path in zips_for_year(raw_dir, year):
+            df = read_zip(path)
+            log.info("%s: %d rows", path.name, len(df))
+            frames.append(df)
     out = pd.concat(frames, ignore_index=True)
     out["file_row"] = range(len(out))  # original order, so out-of-order rows can still be found later
     return out

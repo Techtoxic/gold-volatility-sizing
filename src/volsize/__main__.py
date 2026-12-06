@@ -34,6 +34,8 @@ BUILT_COMMANDS = {
     "tune": "volsize.evaluation.tune",
     "final-test": "volsize.evaluation.final_test",
     "simulate": "volsize.evaluation.simulate",
+    "posthoc": "volsize.evaluation.posthoc",
+    "extra-test": "volsize.evaluation.extra_test",   # pre-declared 2025-26 test (DECISIONS.md, 2026-12-06)   # post-hoc description of the 2024 test (lead request)
 }
 
 # command name -> phase that builds it (brief section 10)
@@ -107,6 +109,9 @@ def setup_check(cfg):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m volsize", description=__doc__)
+    parser.add_argument("--config", default=None,
+                        help="settings file (default configs/config.yaml; configs/config_ext.yaml = 2019-2026 "
+                             "pipeline for the 2025-26 extra test, written to separate folders)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("setup-check", help="report Python, library versions and raw data files found")
     for name, module in BUILT_COMMANDS.items():
@@ -120,6 +125,11 @@ def main(argv=None):
         if name == "final-test":
             p.add_argument("--confirm-single-run", action="store_true")
             p.add_argument("--rerun-after-failure", default=None, metavar="REASON")
+            p.add_argument("--perturbation-check", action="store_true",
+                           help="future-perturbation test on the 2024 final-test path (reads, never re-scores)")
+        if name == "extra-test":
+            p.add_argument("--confirm-single-run", action="store_true")
+            p.add_argument("--stage", choices=["fast", "lstm"], default=None)
         if name in ("final-test", "simulate"):
             p.add_argument("--dry-run", action="store_true", help="run on December 2023 to check the code")
         if name == "tune":
@@ -130,7 +140,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    cfg = load_config()
+    cfg = load_config(args.config) if args.config else load_config()
 
     if args.command == "setup-check":
         return setup_check(cfg)
@@ -143,7 +153,10 @@ def main(argv=None):
         if args.command == "tune":
             return module.run(cfg, args.model, args.hidden)
         if args.command == "final-test":
-            return module.run(cfg, args.confirm_single_run, args.rerun_after_failure, args.dry_run)
+            return module.run(cfg, args.confirm_single_run, args.rerun_after_failure, args.dry_run,
+                              args.perturbation_check)
+        if args.command == "extra-test":
+            return module.run(cfg, args.confirm_single_run, args.stage)
         if args.command == "simulate":
             return module.run(cfg, args.dry_run)
         return module.run(cfg)

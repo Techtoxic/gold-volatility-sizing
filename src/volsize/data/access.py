@@ -16,9 +16,15 @@ from volsize.config import PROJECT_ROOT
 
 # Modules allowed to read test-year rows. Only the final test, as the brief says.
 ALLOWED_TEST_CALLERS = ("volsize.evaluation.final_test",)
-# Lead decision 5: once the final run has written LOCK.json, these may read 2024 too (sizing simulation, app data).
-ALLOWED_AFTER_LOCK = ("volsize.evaluation.simulate", "volsize.app_data")
+# Lead decision 5: once the final run has written LOCK.json, these may read 2024 too (sizing simulation, app data,
+# the 2025-26 extra test, which trains on 2024).
+ALLOWED_AFTER_LOCK = ("volsize.evaluation.simulate", "volsize.app_data", "volsize.evaluation.extra_test")
 LOCK_PATH = PROJECT_ROOT / "reports" / "final" / "LOCK.json"
+
+# The pre-declared 2025-26 extra test (DECISIONS.md, 2026-12-06): locked the same way until its own run.
+ALLOWED_EXTRA_CALLERS = ("volsize.evaluation.extra_test",)
+ALLOWED_AFTER_EXTRA_LOCK = ("volsize.evaluation.simulate", "volsize.app_data", "volsize.live")
+EXTRA_LOCK_PATH = PROJECT_ROOT / "reports" / "extra" / "LOCK.json"
 
 
 class LockedYearError(RuntimeError):
@@ -31,6 +37,11 @@ def period_bounds(cfg, period):
     'development' = train + validation (2019-2023), everything we may use before Phase 5.
     """
     split = cfg["split"]
+    if period == "extra":
+        if "extra_start" not in split:
+            raise ValueError("period 'extra' needs configs/config_ext.yaml")
+        return (pd.Timestamp(split["extra_start"], tz="UTC"),
+                pd.Timestamp(split["extra_end"], tz="UTC") + pd.Timedelta(days=1))
     starts = {
         "train": split["train_start"],
         "validation": split["validation_start"],
@@ -64,8 +75,19 @@ def may_read_test_year(module, lock_path=None):
     return module in ALLOWED_AFTER_LOCK and lock_path.exists()
 
 
+def may_read_extra_period(module, lock_path=None):
+    """True if `module` may read the 2025-26 extra-test period now."""
+    lock_path = EXTRA_LOCK_PATH if lock_path is None else lock_path
+    if module in ALLOWED_EXTRA_CALLERS:
+        return True
+    return module in ALLOWED_AFTER_EXTRA_LOCK and lock_path.exists()
+
+
 def select_period(df, cfg, period, time_col=None):
-    """Return the rows of `df` whose time falls in `period`. Refuses 'test' outside the final test."""
+    """Return the rows of `df` whose time falls in `period`. Refuses 'test' outside the final test and 'extra'
+    outside the extra test (until their LOCK.json files exist)."""
+    if period == "extra" and not may_read_extra_period(_calling_module()):
+        raise LockedYearError("The 2025-26 extra-test period is locked until `extra-test` runs (DECISIONS.md).")
     if period == "test" and not may_read_test_year(_calling_module()):
         raise LockedYearError(
             "The 2024 test year is locked. Only volsize.evaluation.final_test may read it (brief 7.4); after "
