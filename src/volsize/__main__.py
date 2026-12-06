@@ -110,6 +110,9 @@ def main(argv=None):
         if name == "bad-print-check":
             p.add_argument("--spike-multiple", type=float, default=None)
             p.add_argument("--reversal-share", type=float, default=None)
+            p.add_argument("--min-abs-return", type=float, default=None)
+        if name == "clean":
+            p.add_argument("--bad-print-rule", default=None, help="none | brief_8x | strict_sensitivity")
     for name, phase in LATER_COMMANDS.items():
         p = sub.add_parser(name, help=f"(built in phase {phase})")
         if name == "final-test":
@@ -124,7 +127,9 @@ def main(argv=None):
     if args.command in BUILT_COMMANDS:
         module = importlib.import_module(BUILT_COMMANDS[args.command])
         if args.command == "bad-print-check":
-            return module.run(cfg, args.spike_multiple, args.reversal_share)
+            return module.run(cfg, args.spike_multiple, args.reversal_share, args.min_abs_return)
+        if args.command == "clean":
+            return module.run(cfg, args.bad_print_rule)
         return module.run(cfg)
     print(f"'{args.command}' is not built yet (phase {LATER_COMMANDS[args.command]}).")
     return 2

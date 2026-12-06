@@ -130,18 +130,21 @@ def plot_examples(all_bars, removed, path, seed, n=12):
     plt.close(fig)
 
 
-def run(cfg, spike_multiple=None, reversal_share=None):
-    """CLI `bad-print-check`: write the three outputs for the given rule (default: the rule in config.yaml)."""
-    cfg = copy.deepcopy(cfg)
-    bp = cfg["bad_prints"]
+def run(cfg, spike_multiple=None, reversal_share=None, min_abs_return=None):
+    """CLI `bad-print-check`: write the three outputs for the given rule (default: the brief's 8x / 50% rule)."""
+    rule = copy.deepcopy(cfg["bad_prints"]["rules"]["brief_8x"])
     if spike_multiple is not None:
-        bp["spike_multiple"] = spike_multiple
+        rule["spike_multiple"] = spike_multiple
     if reversal_share is not None:
-        bp["reversal_share"] = reversal_share
-    tag = f"m{bp['spike_multiple']:g}_r{bp['reversal_share']:g}"
+        rule["reversal_share"] = reversal_share
+    if min_abs_return is not None:
+        rule["min_abs_return"] = min_abs_return
+    tag = f"m{rule['spike_multiple']:g}_r{rule['reversal_share']:g}"
+    if rule["min_abs_return"]:
+        tag += f"_floor{rule['min_abs_return'] * 1e4:g}bp"
 
     raw = pd.read_parquet(cfg["paths"]["interim"] / "minutes_raw.parquet")
-    clean, removed, counts = clean_bars(raw, cfg, release_utc=load_events(cfg)["release_utc"])
+    clean, removed, counts = clean_bars(raw, cfg, rule, release_utc=load_events(cfg)["release_utc"])
     all_bars = pd.concat([clean, removed]).sort_values("ts_utc").reset_index(drop=True)
 
     by_hour, by_day, windows = timing_tables(all_bars, removed)

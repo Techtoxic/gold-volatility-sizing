@@ -250,3 +250,25 @@ def test_release_window_covers_two_minutes_before_to_ten_after():
     ts = pd.Series(pd.to_datetime(["2024-01-05 13:27", "2024-01-05 13:28", "2024-01-05 13:30",
                                    "2024-01-05 13:40", "2024-01-05 13:41"], utc=True))
     assert near_releases(ts, release, 2, 10).tolist() == [False, True, True, True, False]
+
+
+def test_bad_print_floor_spares_small_moves():
+    closes = np.full(70, 1000.0)          # flat quotes: the past median |return| is zero
+    closes[65] = 1000.1                    # a 1 bp blip that reverses at once
+    bars = _minute_bars(closes)
+    assert find_bad_prints(bars).iloc[65]                                   # without a floor it is "bad"
+    assert not find_bad_prints(bars, min_abs_return=0.0005).any()          # 5 bp floor spares it
+
+
+def test_main_pipeline_removes_no_bad_prints():
+    from volsize.config import load_config
+    from volsize.data.clean import clean_bars, resolve_rule
+
+    cfg = load_config()
+    assert cfg["bad_print_rule"] == "none" and resolve_rule(cfg, "none") is None
+    closes = _quiet_path(70)
+    closes[65] = closes[64] * 1.01
+    raw = pd.DataFrame({"ts_hd": pd.date_range("2019-01-02 05:00", periods=70, freq="min"), "file_row": range(70),
+                        "open": closes, "high": closes, "low": closes, "close": closes})
+    clean, removed, counts = clean_bars(raw, cfg, rule=None)
+    assert len(clean) == 70 and len(removed) == 0 and counts["bad_prints_removed"] == 0

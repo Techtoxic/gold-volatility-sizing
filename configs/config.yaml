@@ -35,12 +35,23 @@ holes_2023_months: ["2023-02", "2023-03", "2023-04", "2023-05", "2023-06", "2023
 hours:
   min_returns_per_hour: 45               # n_h >= 45, else the hour has no RV and is not "valid"
   close_within_last_minutes: 5           # hourly close must come from the last 5 minutes of the hour
+# Bad prints (brief 5.1). Lead decision 2026-12-06: NO bad-print removal in the main pipeline (departure from the
+# brief; evidence in docs/DECISIONS.md). The rules stay defined for the diagnostic and for one pre-declared
+# sensitivity check on 2019-2023 baselines in Phase 3 (strict_sensitivity), never for Phase 4 or the final test.
+bad_print_rule: none                     # none | brief_8x | strict_sensitivity
 bad_prints:
-  spike_multiple: 8                      # |r| > 8 x median |r| of the previous 60 valid bars ...
-  lookback_bars: 60
-  reversal_share: 0.5                    # ... and the next return reverses at least half of it
+  lookback_bars: 60                      # median |return| of the previous 60 valid returns
   release_exempt_before_min: 2           # bars from 2 min before to 10 min after a scheduled NFP/CPI/FOMC release
-  release_exempt_after_min: 10           # are never treated as bad prints (lead decision 2026-12-06)
+  release_exempt_after_min: 10           # are never treated as bad prints
+  rules:
+    brief_8x:                            # the brief's rule: tested and rejected
+      spike_multiple: 8
+      reversal_share: 0.5
+      min_abs_return: 0.0
+    strict_sensitivity:                  # Phase 3 sensitivity check only
+      spike_multiple: 15
+      reversal_share: 0.8
+      min_abs_return: 0.0005             # never flag moves under 5 basis points
 
 # Brief section 5.2
 features:
